@@ -1,28 +1,39 @@
 # The Chess Atlas ♟️🏛️
 
-> An expandable, game-development-style visual chess academy and interactive universe.
+> An expandable, visual, gamified chess academy and interactive universe.
 
 The Chess Atlas combines **React 18**, **Phaser 3**, **Chess.js**, **Stockfish**, and **Tailwind CSS** into a dark, cinematic chess-learning platform designed to teach chess from novice foundations through grandmaster theory.
 
 ---
 
-## 🌟 Key Features in Phase 1
+## 🌟 Capabilities in Phase 2
 
-- **Dual React + Phaser Architecture**: Phaser renders the responsive GPU-accelerated interactive chessboard and ambient game scenes; React handles the navigation, dashboards, and deep educational panels.
-- **Authoritative Shared Chess Controller**: Single source of truth managing FEN, PGN, legal moves, captures, check/checkmate detection, and undo/reset actions with reactive pub/sub state subscriptions.
-- **Luxury Dark Academy Visual System**: Designed with obsidian, slate, warm ivory, and muted gold accents.
-- **Sanctum Dashboard**: Player progression gauge, XP meter, active learning path, daily trial card, and learning worlds grid.
-- **The 8 Learning Worlds Architecture**:
-  1. *The Opening Kingdom* (Playable & explored)
-  2. *The Tactical Arena* (Playable & explored)
-  3. *The Endgame Citadel* (Playable & explored)
-  4. *The Strategy Chamber* (Phase 2)
-  5. *The Checkmate Vault* (Phase 2)
-  6. *The Grandmaster Archives* (Phase 2)
-  7. *The Engine Laboratory* (Phase 2)
-  8. *The Grandmaster Trials* (Phase 2)
-- **Interactive Italian Game Masterclass**: Play moves on the board with real-time move validation, automated bot opponent counterplay, strategic principle cards, and tactical hints.
-- **Opening Kingdom Repertoire Explorer**: 8 verified repertoires (Italian Game, Sicilian Defense, French Defense, Caro-Kann, Ruy Lopez, Queen's Gambit, London System, King's Indian) with variation trees and one-click board loading.
+- **Stockfish Engine Intelligence**:
+  - Self-hosted Stockfish 10.0.2 running in a dedicated Web Worker via UCI protocol.
+  - Real-time centipawn evaluation and mate score normalized consistently to White's perspective.
+  - Interactive Evaluation Bar with calculated win probability percentage.
+  - Automatic Principal Variation (PV) translation to Standard Algebraic Notation (SAN).
+  - Stale analysis cancellation and generation ID tracking.
+- **Multi-Session Chess Architecture**:
+  - Independent sessions for Lessons, Openings, Tactics, and Sandbox via `ChessSessionManager`.
+  - Switching between learning worlds never wipes or clobbers in-progress positions.
+- **Interactive Opening Variation Explorer**:
+  - Deep variation trees for **Sicilian Defence** (Najdorf, Dragon, Classical, Alapin), **French Defence** (Winawer, Advance, Classical, Tarrasch), **Caro-Kann Defence** (Classical, Advance, Panov), **Ruy Lopez** (Morphy, Berlin, Marshall), plus Italian Game, Queen's Gambit, London System, and King's Indian.
+  - Clickable move chronology strip allowing one-click jumping to any ply.
+  - Move annotations explaining *why* the move was played, threat profiles, and strategic plans.
+  - Integrated Stockfish evaluation alongside opening positions.
+- **Tactical Arena Interactive Solver**:
+  - Playable drills on the Phaser board for **Fork**, **Pin**, **Skewer**, **Discovered Attack**, and **Back-Rank Mate**.
+  - Multi-move validation with automated opponent counter-replies.
+  - 3-Layer Progressive Hint System: Motif clue ➔ Vulnerable square clue ➔ Candidate move ➔ Full reveal.
+- **Phaser Chessboard Drag-and-Drop & Promotion**:
+  - Smooth piece drag-and-drop alongside traditional click-to-move.
+  - Snap-back animation on illegal moves or cancellations.
+  - Interactive Pawn Promotion Modal offering Queen, Rook, Bishop, or Knight.
+  - Dynamic Board Orientation flipping (White vs Black perspective with coordinated rank/file labels).
+- **Procedural Web Audio Layer**:
+  - Synthesized via the Web Audio API with zero external audio assets (piece select, move, capture, check, castle, illegal, success, failure).
+  - Sound mute toggle in Header with persistent preference.
 
 ---
 
@@ -33,13 +44,19 @@ The Chess Atlas combines **React 18**, **Phaser 3**, **Chess.js**, **Stockfish**
 npm install
 ```
 
-### 2. Run Development Server
+### 2. Run Automated Tests
+```bash
+npm test
+```
+Runs 49 automated test suites validating UCI parsing, move legality, FEN alignment, multi-session state, and tactical puzzles.
+
+### 3. Run Development Server
 ```bash
 npm run dev
 ```
-Open your browser at `http://localhost:3000` to enter the Academy.
+Open your browser at `http://localhost:3000`.
 
-### 3. Build for Production
+### 4. Build for Production
 ```bash
 npm run build
 npm run preview
@@ -50,28 +67,34 @@ npm run preview
 ## 📂 Project Structure
 
 ```
+├── public/
+│   └── engine/              # Self-hosted Stockfish engine (JS, WASM, LICENSE)
 ├── src/
 │   ├── components/
 │   │   ├── dashboard/       # Progression, WorldsGrid, DailyChallenge
 │   │   ├── endgames/        # Endgame Citadel view
-│   │   ├── game/            # PhaserGameContainer (React-Phaser bridge)
-│   │   ├── layout/          # Header, Sidebar, AppLayout
-│   │   ├── lesson/          # Interactive Lesson stage & controls
-│   │   ├── openings/        # Opening Kingdom variation explorer
-│   │   └── tactics/         # Tactical Arena drill viewer
-│   ├── content/             # Verified chess content & lessons
+│   │   ├── engine/          # EngineAnalysisPanel (eval bar, best move, PV)
+│   │   ├── game/            # PhaserGameContainer (with Promotion Modal)
+│   │   ├── layout/          # Header (with audio toggle), Sidebar, AppLayout
+│   │   ├── lesson/          # Interactive Italian Game Masterclass
+│   │   ├── openings/        # Interactive Opening Variation Tree Explorer
+│   │   └── tactics/         # Playable Tactical Arena Solver
+│   ├── content/             # Verified chess content, openings & multi-move puzzles
 │   ├── game/
-│   │   ├── assets/          # Vector SVG piece texture definitions
+│   │   ├── assets/          # High-DPI Vector SVG piece textures
 │   │   ├── scenes/          # BootScene, PreloadScene, ChessboardScene, AcademyScene
 │   │   └── config.ts        # Phaser 3 Game configuration
-│   ├── hooks/               # useChessState custom reactive hook
-│   ├── services/            # ChessController (central shared state)
-│   ├── types/               # TypeScript interfaces for Chess, Lessons, Openings
+│   ├── hooks/               # useChessState, useEngineAnalysis
+│   ├── services/
+│   │   ├── engine/          # StockfishService (Web Worker) & UCIParser
+│   │   ├── AudioManager.ts  # Web Audio API procedural sound synthesizer
+│   │   └── ChessController.ts # Multi-session state management
+│   ├── types/               # TypeScript interfaces for Chess, Openings, Puzzles, Engine
 │   ├── App.tsx              # Root view router
 │   ├── main.tsx             # Entry point
 │   └── index.css            # Tailwind directives & luxury styling
-├── CHESS.md                 # Chess knowledge blueprint
-├── ARCHITECTURE.md          # System architecture specification
+├── CHESS.md                 # Chess knowledge blueprint (28 sections)
+├── ARCHITECTURE.md          # Technical architectural specification
 ├── ROADMAP.md               # Multi-phase development roadmap
 └── CONTENT_GUIDELINES.md    # Content verification and schema guidelines
 ```

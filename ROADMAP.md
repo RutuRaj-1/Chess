@@ -1,6 +1,6 @@
 # ROADMAP.md — The Chess Atlas Evolution Strategy
 
-## Phase 1: Foundation & Interactive Core (Current - Completed)
+## Phase 1: Foundation & Interactive Core (Completed)
 - [x] Set up React 18, TypeScript, Vite, Tailwind CSS.
 - [x] Integrate Phaser 3 game framework with responsive container mount.
 - [x] Design dark, cinematic visual theme (charcoal, obsidian, gold accents, warm ivory).
@@ -15,20 +15,31 @@
 
 ---
 
-## Phase 2: Tactical Engine & Content Expansion
-- [ ] Expand the Opening Kingdom with interactive move branching trees for Sicilian, French, Caro-Kann, Ruy Lopez, Queen's Gambit, London System, and King's Indian.
-- [ ] Interactive Tactical Arena puzzle solver with move-by-move validation and timer.
-- [ ] Interactive Endgame Citadel sparring engine with technique verification.
-- [ ] Audio system: Board piece sound effects (move, capture, check, castle, victory fanfare) and ambient dark academy soundscapes.
-- [ ] Drag-and-drop piece movement in Phaser scene (alongside click-to-move).
+## Phase 2: Chess Intelligence, Opening Variation Explorer & Interactive Training (Current - Completed)
+- [x] Self-hosted Stockfish WebAssembly/JS Web Worker integration with UCI protocol.
+- [x] Robust UCI parser with White-relative evaluation normalization and PV-to-SAN conversion.
+- [x] Visual Engine Analysis panel with dynamic evaluation bar, win probability, depth control, and candidate lines.
+- [x] Stale analysis cancellation and generation ID tracking.
+- [x] Multi-session chess state architecture (`ChessSessionManager`) isolating Openings, Tactics, Lessons, and Sandbox.
+- [x] Interactive Opening Variation Explorer with clickable move trees, breadcrumbs, and deep move annotations.
+- [x] Expanded opening systems: Sicilian Defence (4 lines), French Defence (4 lines), Caro-Kann Defence (3 lines), Ruy Lopez (3 lines).
+- [x] Interactive Tactical Arena puzzle solver on the board with multi-move validation, opponent responses, and celebration.
+- [x] 3-layer progressive hint system (Motif ➔ Target Square ➔ Candidate Move ➔ Reveal).
+- [x] 5 verified tactical puzzles covering Fork, Pin, Skewer, Discovered Attack, and Back-Rank Mate.
+- [x] Phaser chessboard Drag-and-Drop piece movement with snap-back on illegal moves.
+- [x] Interactive Pawn Promotion Modal (Queen, Rook, Bishop, Knight).
+- [x] Dynamic Board Orientation (White vs Black perspective with coordinated coordinate flips).
+- [x] Procedural Web Audio API sound synthesizer (select, move, capture, check, castle, illegal, success, failure) with mute toggle.
+- [x] Automated test suite with 49 verified unit tests (`npm test`).
 
 ---
 
-## Phase 3: Stockfish Engine Integration & Analysis
-- [ ] Stockfish Web Worker integration using UCI protocol.
-- [ ] Dynamic evaluation bar (centipawn advantage / mate in N).
-- [ ] Best move suggestion arrows and threat visualization drawn directly onto the Phaser board.
-- [ ] AI sparring bot with adjustable Elo levels (from 800 up to 2800+).
+## Phase 3: Engine Sparring, Endgame Citadel Solver & Repertoire Trainer (Next Phase)
+- [ ] AI sparring bot with selectable Elo tiers (800 Cadet to 2500+ Grandmaster).
+- [ ] Interactive Endgame Citadel solver with theoretical technique validation (Opposition, Lucena, Philidor).
+- [ ] Personal Repertoire Builder: save customized opening lines and train against computer lines.
+- [ ] Interactive Board Arrows & Threat Highlighting drawn via Phaser graphics.
+- [ ] Game PGN import & automated blunder detection report.
 
 ---
 

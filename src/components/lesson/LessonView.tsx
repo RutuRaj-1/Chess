@@ -4,12 +4,13 @@ import { ExplanationPanel } from './ExplanationPanel';
 import { MoveHistoryList } from './MoveHistoryList';
 import { BoardControls } from './BoardControls';
 import { ITALIAN_GAME_LESSON } from '../../content/lessons/italianGameLesson';
-import { chessController } from '../../services/ChessController';
+import { sessionManager } from '../../services/ChessController';
 import { useChessState } from '../../hooks/useChessState';
 import { Award, Sparkles, BookOpen, CheckCircle2 } from 'lucide-react';
 
 export const LessonView: React.FC = () => {
-  const gameState = useChessState();
+  const lessonController = sessionManager.getSession('lesson');
+  const gameState = useChessState(lessonController);
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [showHint, setShowHint] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -21,7 +22,9 @@ export const LessonView: React.FC = () => {
 
   // Initialize board with lesson initial FEN on mount
   useEffect(() => {
-    chessController.loadFen(lesson.initialFen);
+    sessionManager.setActiveSession('lesson');
+    lessonController.setOrientation('white');
+    lessonController.loadFen(lesson.initialFen);
     setStepIndex(0);
     setIsCompleted(false);
   }, []);
@@ -46,7 +49,7 @@ export const LessonView: React.FC = () => {
           isBotThinkingRef.current = true;
           const timer = setTimeout(() => {
             if (currentStep.botResponse) {
-              chessController.makeSanMove(currentStep.botResponse.move);
+              lessonController.makeSanMove(currentStep.botResponse.move);
               isBotThinkingRef.current = false;
               if (stepIndex + 1 < lesson.steps.length) {
                 setStepIndex((prev) => prev + 1);
@@ -73,7 +76,7 @@ export const LessonView: React.FC = () => {
   }, [gameState.moveHistory, stepIndex, isCompleted, currentStep]);
 
   const handleReset = () => {
-    chessController.loadFen(lesson.initialFen);
+    lessonController.loadFen(lesson.initialFen);
     setStepIndex(0);
     setIsCompleted(false);
     setShowHint(false);
@@ -81,7 +84,7 @@ export const LessonView: React.FC = () => {
   };
 
   const handleUndo = () => {
-    chessController.undo();
+    lessonController.undo();
     setFeedback(null);
   };
 
@@ -89,9 +92,9 @@ export const LessonView: React.FC = () => {
     if (stepIndex > 0) {
       setStepIndex((prev) => prev - 1);
       // Rewind board to that position
-      chessController.undo();
+      lessonController.undo();
       if (currentStep.botResponse) {
-        chessController.undo();
+        lessonController.undo();
       }
       setFeedback(null);
     }
@@ -100,9 +103,9 @@ export const LessonView: React.FC = () => {
   const handleNextStep = () => {
     if (stepIndex + 1 < lesson.steps.length) {
       // Auto-play expected moves to advance
-      chessController.makeSanMove(currentStep.expectedMove);
+      lessonController.makeSanMove(currentStep.expectedMove);
       if (currentStep.botResponse) {
-        chessController.makeSanMove(currentStep.botResponse.move);
+        lessonController.makeSanMove(currentStep.botResponse.move);
       }
       setStepIndex((prev) => prev + 1);
       setFeedback(null);

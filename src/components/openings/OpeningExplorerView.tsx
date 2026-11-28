@@ -1,19 +1,99 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { VERIFIED_OPENINGS } from '../../content/openings';
-import { OpeningEntry, OpeningVariation } from '../../types/chess';
-import { chessController } from '../../services/ChessController';
-import { BookOpen, Search, Filter, Play, Check, ChevronRight, Layers } from 'lucide-react';
-import { ActiveTab } from '../layout/Sidebar';
+import { OpeningEntry, OpeningVariation, MoveAnnotation } from '../../types/chess';
+import { sessionManager } from '../../services/ChessController';
+import { useChessState } from '../../hooks/useChessState';
+import { PhaserGameContainer } from '../game/PhaserGameContainer';
+import { EngineAnalysisPanel } from '../engine/EngineAnalysisPanel';
+import { 
+  BookOpen, 
+  Search, 
+  Play, 
+  ChevronRight, 
+  ChevronLeft, 
+  RotateCcw, 
+  Layers, 
+  Sparkles, 
+  Compass, 
+  AlertTriangle,
+  Lightbulb,
+  CheckCircle2
+} from 'lucide-react';
 
 interface OpeningExplorerViewProps {
-  onNavigateToBoard: () => void;
+  onNavigateToBoard?: () => void;
 }
 
-export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = ({ onNavigateToBoard }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
+export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
+  const openingController = sessionManager.getSession('opening');
+
   const [selectedOpening, setSelectedOpening] = useState<OpeningEntry>(VERIFIED_OPENINGS[0]);
   const [activeVariation, setActiveVariation] = useState<OpeningVariation | null>(null);
+  const [currentMoveIdx, setCurrentMoveIdx] = useState<number>(-1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
+  const [isExploratory, setIsExploratory] = useState<boolean>(false);
+
+  const gameState = useChessState(openingController);
+
+  // Set active session in sessionManager on mount
+  useEffect(() => {
+    sessionManager.setActiveSession('opening');
+    loadOpeningLine(selectedOpening, null);
+  }, []);
+
+  const loadOpeningLine = (opening: OpeningEntry, variation: OpeningVariation | null) => {
+    sessionManager.setActiveSession('opening');
+    setSelectedOpening(opening);
+    setActiveVariation(variation);
+    setIsExploratory(false);
+
+    openingController.reset(false);
+    const movesToPlay = variation ? variation.moves : opening.mainline;
+
+    for (const move of movesToPlay) {
+      openingController.makeSanMove(move, false);
+    }
+    setCurrentMoveIdx(movesToPlay.length - 1);
+  };
+
+  const jumpToMoveIndex = (targetIdx: number) => {
+    const activeMoves = activeVariation ? activeVariation.moves : selectedOpening.mainline;
+    if (targetIdx < -1 || targetIdx >= activeMoves.length) return;
+
+    openingController.reset(false);
+    for (let i = 0; i <= targetIdx; i++) {
+      openingController.makeSanMove(activeMoves[i], false);
+    }
+    setCurrentMoveIdx(targetIdx);
+    setIsExploratory(false);
+  };
+
+  const handleStepPrev = () => {
+    if (currentMoveIdx >= 0) {
+      jumpToMoveIndex(currentMoveIdx - 1);
+    }
+  };
+
+  const handleStepNext = () => {
+    const activeMoves = activeVariation ? activeVariation.moves : selectedOpening.mainline;
+    if (currentMoveIdx + 1 < activeMoves.length) {
+      jumpToMoveIndex(currentMoveIdx + 1);
+    }
+  };
+
+  const handleResetToStart = () => {
+    jumpToMoveIndex(-1);
+  };
+
+  const activeMoves = activeVariation ? activeVariation.moves : selectedOpening.mainline;
+  const currentSan = currentMoveIdx >= 0 && currentMoveIdx < activeMoves.length ? activeMoves[currentMoveIdx] : null;
+
+  // Retrieve curated annotation for current move
+  let currentAnnotation: MoveAnnotation | undefined;
+  if (activeVariation?.annotations && activeVariation.annotations[currentMoveIdx]) {
+    currentAnnotation = activeVariation.annotations[currentMoveIdx];
+  }
 
   const filteredOpenings = VERIFIED_OPENINGS.filter((op) => {
     const matchesSearch =
@@ -24,32 +104,27 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = ({ onNavi
     return matchesSearch && matchesDiff;
   });
 
-  const handleSelectOpening = (op: OpeningEntry) => {
-    setSelectedOpening(op);
-    setActiveVariation(null);
-  };
-
-  const handlePlayVariationOnBoard = (moves: string[]) => {
-    chessController.reset();
-    for (const san of moves) {
-      chessController.makeSanMove(san);
-    }
-    onNavigateToBoard();
-  };
-
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn">
-      {/* Header */}
+      {/* Header & Breadcrumbs */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-atlas-border">
         <div>
           <div className="flex items-center gap-2 text-xs font-mono text-atlas-gold mb-1">
             <BookOpen className="w-4 h-4" />
-            <span>The Opening Kingdom • Verified Repertoire Catalog</span>
+            <span>The Opening Kingdom • Interactive Variation Tree</span>
           </div>
-          <h1 className="font-serif text-2xl font-bold text-atlas-ivory">Opening Variation Explorer</h1>
-          <p className="text-xs text-gray-400 mt-1 max-w-2xl">
-            Explore classical and modern opening systems, ECO classifications, mainline move trees, and tactical plans.
-          </p>
+          <div className="flex items-center gap-2">
+            <h1 className="font-serif text-2xl font-bold text-atlas-ivory">{selectedOpening.name}</h1>
+            <span className="font-mono text-xs px-2.5 py-0.5 rounded bg-atlas-gold/20 text-atlas-gold border border-atlas-gold/40">
+              {activeVariation ? activeVariation.eco : selectedOpening.eco}
+            </span>
+            {activeVariation && (
+              <span className="text-xs text-atlas-goldDim font-mono">
+                / {activeVariation.name}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-gray-400 mt-1 max-w-2xl">{selectedOpening.explanation}</p>
         </div>
 
         {/* Search & Filter */}
@@ -58,17 +133,16 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = ({ onNavi
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by name, ECO, family..."
+              placeholder="Search repertoires..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2 rounded-lg bg-atlas-card border border-atlas-border text-xs text-atlas-ivory placeholder-gray-500 focus:outline-none focus:border-atlas-gold w-64"
+              className="pl-9 pr-3 py-1.5 rounded-lg bg-atlas-card border border-atlas-border text-xs text-atlas-ivory focus:outline-none focus:border-atlas-gold w-52"
             />
           </div>
-
           <select
             value={selectedDifficulty}
             onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="px-3 py-2 rounded-lg bg-atlas-card border border-atlas-border text-xs text-atlas-ivory focus:outline-none focus:border-atlas-gold"
+            className="px-2.5 py-1.5 bg-atlas-card border border-atlas-border rounded-lg text-xs text-gray-300 focus:outline-none focus:border-atlas-gold"
           >
             <option value="all">All Difficulties</option>
             <option value="beginner">Beginner</option>
@@ -78,157 +152,225 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = ({ onNavi
         </div>
       </div>
 
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Openings List */}
-        <div className="lg:col-span-5 space-y-3">
-          <div className="text-xs font-mono text-atlas-goldDim uppercase tracking-wider px-1">
-            Repertoire Systems ({filteredOpenings.length})
+      {/* 3-Column Layout: Left (Catalog/Branches) - Center (Chessboard) - Right (Analysis & Principles) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Opening Catalogue & Variation Tree (4 cols) */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Opening Repertoires Dropdown/List */}
+          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-3">
+            <div className="text-xs font-mono uppercase tracking-wider text-atlas-goldDim flex items-center justify-between">
+              <span>Select Repertoire</span>
+              <span className="text-[10px] text-gray-500">{filteredOpenings.length} Systems</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              {filteredOpenings.map((op) => {
+                const isSelected = selectedOpening.id === op.id;
+                return (
+                  <button
+                    key={op.id}
+                    onClick={() => loadOpeningLine(op, null)}
+                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-left transition ${
+                      isSelected
+                        ? 'bg-atlas-gold/15 text-atlas-gold border border-atlas-gold/40'
+                        : 'bg-atlas-panel/60 text-gray-300 hover:bg-atlas-hover hover:text-atlas-ivory'
+                    }`}
+                  >
+                    <span>{op.name}</span>
+                    <span className="font-mono text-[10px] text-gray-400">{op.eco}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="space-y-2 max-h-[680px] overflow-y-auto pr-1">
-            {filteredOpenings.map((op) => {
-              const isSelected = selectedOpening.id === op.id;
-              return (
-                <div
-                  key={op.id}
-                  onClick={() => handleSelectOpening(op)}
-                  className={`p-4 rounded-xl border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-atlas-card border-atlas-gold/50 shadow-md ring-1 ring-atlas-gold/20'
-                      : 'bg-atlas-panel/70 border-atlas-border hover:bg-atlas-card hover:border-atlas-border/90'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-mono text-xs px-2 py-0.5 rounded bg-atlas-gold/15 text-atlas-gold font-bold">
-                      {op.eco}
-                    </span>
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${
-                        op.difficulty === 'Beginner'
-                          ? 'bg-emerald-500/15 text-emerald-400'
-                          : op.difficulty === 'Intermediate'
-                          ? 'bg-amber-500/15 text-amber-400'
-                          : 'bg-red-500/15 text-red-400'
-                      }`}
-                    >
-                      {op.difficulty}
-                    </span>
-                  </div>
+          {/* Branching Variations Selector */}
+          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-3">
+            <div className="text-xs font-mono uppercase tracking-wider text-atlas-goldDim flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-atlas-gold" />
+              <span>Variation Branches</span>
+            </div>
 
-                  <h3 className="font-serif text-base font-bold text-atlas-ivory mb-1">
-                    {op.name}
-                  </h3>
-                  <p className="text-xs text-gray-400 line-clamp-2 leading-relaxed mb-3">
-                    {op.explanation}
-                  </p>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-atlas-border/50 text-xs">
-                    <span className="text-[11px] font-mono text-gray-400">
-                      {op.variations.length} Variation{op.variations.length !== 1 ? 's' : ''}
-                    </span>
-                    <span className="flex items-center gap-1 text-atlas-gold font-semibold text-[11px]">
-                      <span>Inspect Line</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
+            <div className="space-y-2">
+              <button
+                onClick={() => loadOpeningLine(selectedOpening, null)}
+                className={`w-full p-2.5 rounded-lg text-left text-xs transition border ${
+                  activeVariation === null
+                    ? 'bg-atlas-gold/15 border-atlas-gold/40 text-atlas-gold font-bold'
+                    : 'bg-atlas-panel/50 border-atlas-border text-gray-300 hover:border-atlas-border/80'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span>Mainline Sequence</span>
+                  <span className="font-mono text-[10px] text-gray-400">{selectedOpening.mainline.length} moves</span>
                 </div>
-              );
-            })}
+              </button>
+
+              {selectedOpening.variations.map((v) => {
+                const isActive = activeVariation?.id === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    onClick={() => loadOpeningLine(selectedOpening, v)}
+                    className={`w-full p-2.5 rounded-lg text-left text-xs transition border ${
+                      isActive
+                        ? 'bg-atlas-gold/15 border-atlas-gold/40 text-atlas-gold font-bold shadow-sm'
+                        : 'bg-atlas-panel/50 border-atlas-border text-gray-300 hover:border-atlas-border/80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-semibold text-atlas-ivory">{v.name}</span>
+                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-atlas-bg text-atlas-goldDim">
+                        {v.eco}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-400 line-clamp-1 leading-snug">{v.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Strategic Themes of this system */}
+          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-2">
+            <div className="text-xs font-serif font-bold text-atlas-gold flex items-center gap-2">
+              <Compass className="w-3.5 h-3.5" />
+              <span>Core Strategic Themes</span>
+            </div>
+            <ul className="space-y-1.5">
+              {selectedOpening.concepts.map((concept, i) => (
+                <li key={i} className="text-xs text-gray-300 flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-atlas-gold mt-1.5 shrink-0" />
+                  <span>{concept}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        {/* Right: Selected Opening Deep Dive */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="rounded-xl bg-atlas-card border border-atlas-border p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-xs font-mono text-atlas-gold uppercase tracking-wider block mb-1">
-                  {selectedOpening.family}
-                </span>
-                <h2 className="font-serif text-2xl font-bold text-atlas-ivory">
-                  {selectedOpening.name} ({selectedOpening.eco})
-                </h2>
-              </div>
+        {/* Center Column: Phaser Chessboard & Move Chronology (5 cols) */}
+        <div className="lg:col-span-5 space-y-4 flex flex-col items-center">
+          <PhaserGameContainer className="w-full" />
 
+          {/* Move Sequence Interactive Strip */}
+          <div className="w-full max-w-[620px] p-3 rounded-xl bg-atlas-card border border-atlas-border space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-mono text-[11px] text-atlas-goldDim uppercase">
+                Variation Moves ({activeMoves.length})
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={handleResetToStart}
+                  title="Reset to starting position"
+                  className="p-1.5 rounded bg-atlas-panel border border-atlas-border text-gray-400 hover:text-atlas-ivory"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  disabled={currentMoveIdx < 0}
+                  onClick={handleStepPrev}
+                  className={`p-1.5 rounded border ${
+                    currentMoveIdx >= 0
+                      ? 'bg-atlas-panel border-atlas-border text-atlas-ivory hover:text-atlas-gold'
+                      : 'opacity-40 cursor-not-allowed border-atlas-border/40 text-gray-600'
+                  }`}
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  disabled={currentMoveIdx + 1 >= activeMoves.length}
+                  onClick={handleStepNext}
+                  className={`p-1.5 rounded border ${
+                    currentMoveIdx + 1 < activeMoves.length
+                      ? 'bg-atlas-gold text-atlas-bg border-atlas-gold font-bold hover:brightness-110'
+                      : 'opacity-40 cursor-not-allowed border-atlas-border/40 text-gray-600'
+                  }`}
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Clickable Move Pills */}
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto font-mono text-xs">
               <button
-                onClick={() => handlePlayVariationOnBoard(selectedOpening.mainline)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-atlas-gold to-atlas-goldDim text-atlas-bg text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-gold-glow"
+                onClick={() => jumpToMoveIndex(-1)}
+                className={`px-2 py-0.5 rounded text-[11px] border ${
+                  currentMoveIdx === -1
+                    ? 'bg-atlas-gold/25 border-atlas-gold text-atlas-gold font-bold'
+                    : 'bg-atlas-panel/60 border-atlas-border text-gray-400 hover:text-atlas-ivory'
+                }`}
               >
-                <Play className="w-4 h-4 fill-current" />
-                <span>Load Mainline on Board</span>
+                Start
               </button>
-            </div>
-
-            <p className="text-sm text-gray-300 leading-relaxed">
-              {selectedOpening.explanation}
-            </p>
-
-            {/* Mainline Moves display */}
-            <div className="p-3.5 rounded-lg bg-atlas-panel border border-atlas-border">
-              <div className="text-[11px] font-mono text-atlas-goldDim uppercase tracking-wider mb-2">
-                Mainline Sequence
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {selectedOpening.mainline.map((move, idx) => (
-                  <span
+              {activeMoves.map((san, idx) => {
+                const isCurrent = currentMoveIdx === idx;
+                const moveNumber = Math.floor(idx / 2) + 1;
+                const isWhite = idx % 2 === 0;
+                return (
+                  <button
                     key={idx}
-                    className="font-mono text-xs px-2.5 py-1 rounded bg-atlas-bg border border-atlas-border text-atlas-ivory"
+                    onClick={() => jumpToMoveIndex(idx)}
+                    className={`px-2 py-0.5 rounded text-[11px] border transition ${
+                      isCurrent
+                        ? 'bg-atlas-gold border-atlas-gold text-atlas-bg font-bold shadow-sm'
+                        : 'bg-atlas-panel/80 border-atlas-border text-gray-300 hover:text-atlas-gold'
+                    }`}
                   >
-                    {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}{move}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Key Concepts */}
-            <div>
-              <div className="text-xs font-serif font-bold text-atlas-gold mb-2 flex items-center gap-2">
-                <Layers className="w-4 h-4" />
-                <span>Core Strategic Themes</span>
-              </div>
-              <ul className="space-y-1.5">
-                {selectedOpening.concepts.map((concept, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs text-gray-300">
-                    <span className="w-1.5 h-1.5 rounded-full bg-atlas-gold mt-1.5 shrink-0" />
-                    <span>{concept}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Variations Branch Tree */}
-            <div>
-              <div className="text-xs font-serif font-bold text-atlas-gold mb-3 flex items-center gap-2">
-                <BookOpen className="w-4 h-4" />
-                <span>Branching Variations</span>
-              </div>
-
-              <div className="space-y-2.5">
-                {selectedOpening.variations.map((v) => (
-                  <div
-                    key={v.id}
-                    className="p-3.5 rounded-lg bg-atlas-panel/80 border border-atlas-border hover:border-atlas-gold/40 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-atlas-ivory">{v.name}</div>
-                      <p className="text-[11px] text-gray-400 mt-0.5">{v.description}</p>
-                      <div className="font-mono text-[11px] text-amber-300/80 mt-1">
-                        {v.moves.join(' ')}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handlePlayVariationOnBoard(v.moves)}
-                      className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-atlas-bg border border-atlas-gold/40 text-atlas-gold text-xs font-medium hover:bg-atlas-gold hover:text-atlas-bg transition"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Explore Line</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
+                    {isWhite ? `${moveNumber}. ` : ''}{san}
+                  </button>
+                );
+              })}
             </div>
           </div>
+        </div>
+
+        {/* Right Column: Move Deep Dive & Stockfish Engine Analysis (3 cols) */}
+        <div className="lg:col-span-3 space-y-4">
+          {/* Move Explanation Card */}
+          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-atlas-border/60">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-atlas-gold" />
+                <span className="font-serif text-sm font-bold text-atlas-ivory">Move Explanation</span>
+              </div>
+              {currentSan && (
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-atlas-gold/20 text-atlas-gold font-bold">
+                  {currentSan}
+                </span>
+              )}
+            </div>
+
+            {currentAnnotation ? (
+              <div className="space-y-2.5 text-xs animate-fadeIn">
+                <div className="font-semibold text-atlas-ivory">{currentAnnotation.title}</div>
+                <p className="text-gray-300 leading-relaxed">{currentAnnotation.explanation}</p>
+                {currentAnnotation.threats && (
+                  <div className="p-2 rounded bg-atlas-panel border border-atlas-border text-amber-200">
+                    <span className="font-bold text-atlas-gold block text-[11px]">Threat Profile:</span>
+                    {currentAnnotation.threats}
+                  </div>
+                )}
+                {currentAnnotation.plans && (
+                  <div className="p-2 rounded bg-atlas-panel border border-atlas-border text-teal-200">
+                    <span className="font-bold text-teal-400 block text-[11px]">Strategic Plans:</span>
+                    {currentAnnotation.plans}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-xs text-gray-400 leading-relaxed py-2">
+                {currentSan ? (
+                  <p>Move <strong className="text-atlas-gold font-mono">{currentSan}</strong> played in this line. Develops pieces toward optimal central squares and establishes foundational pawn pressure.</p>
+                ) : (
+                  <p className="text-gray-500 italic">Select any move in the variation sequence above to review its strategic objective and threats.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Integrated Stockfish Analysis Panel */}
+          <EngineAnalysisPanel currentFen={gameState.fen} />
         </div>
       </div>
     </div>

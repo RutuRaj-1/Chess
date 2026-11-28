@@ -1,17 +1,23 @@
 import Phaser from 'phaser';
-import { chessController } from '../../services/ChessController';
-import { ChessGameState } from '../../types/chess';
+import { sessionManager, ChessController } from '../../services/ChessController';
+import { ChessGameState, BoardOrientation } from '../../types/chess';
 import { Square } from 'chess.js';
 
 export class ChessboardScene extends Phaser.Scene {
   private boardContainer!: Phaser.GameObjects.Container;
   private squareGraphics!: Phaser.GameObjects.Graphics;
   private highlightGraphics!: Phaser.GameObjects.Graphics;
+  private coordTexts: Phaser.GameObjects.Text[] = [];
   private pieceSprites: Map<string, Phaser.GameObjects.Sprite> = new Map();
-  private unsubscribe?: () => void;
+  private unsubscribeSession?: () => void;
+  private unsubscribeController?: () => void;
+  private activeController!: ChessController;
   private squareSize: number = 70;
   private boardOffset: { x: number; y: number } = { x: 30, y: 30 };
   private currentState?: ChessGameState;
+  private isDraggingPiece: boolean = false;
+  private draggedSquare: Square | null = null;
+  private draggedSpriteOrigin: { x: number; y: number } | null = null;
 
   constructor() {
     super({ key: 'ChessboardScene' });
@@ -20,7 +26,6 @@ export class ChessboardScene extends Phaser.Scene {
   create() {
     const { width, height } = this.scale;
 
-    // Calculate responsive square size based on canvas dimensions
     const minDim = Math.min(width, height);
     this.squareSize = Math.floor((minDim - 60) / 8);
     this.boardOffset = {
@@ -56,21 +61,49 @@ export class ChessboardScene extends Phaser.Scene {
     this.boardContainer.add([this.squareGraphics, this.highlightGraphics]);
 
     this.drawBoardSquares();
-    this.drawCoordinates();
+    this.drawCoordinates('white');
 
-    // Setup input handling
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      this.handlePointerDown(pointer);
+    // Subscribe to Active Chess Session dynamically
+    this.unsubscribeSession = sessionManager.subscribeActive((controller) => {
+      if (this.unsubscribeController) {
+        this.unsubscribeController();
+      }
+      this.activeController = controller;
+      this.unsubscribeController = controller.subscribe((state) => {
+        this.currentState = state;
+        this.renderGameState(state);
+      });
     });
 
-    // Subscribe to Shared Chess Controller
-    this.unsubscribe = chessController.subscribe((state) => {
-      this.currentState = state;
-      this.renderGameState(state);
+    // Pointer event for click-to-move fallback
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (!this.isDraggingPiece) {
+        const square = this.getSquareFromPointer(pointer);
+        if (square && this.activeController) {
+          this.activeController.selectSquare(square);
+        }
+      }
+    });
+
+    // Drag-and-drop global listeners
+    this.input.on('dragstart', (pointer: Phaser.Input.Pointer, gameObject: Phaser.GameObjects.Sprite) => {
+      this.handleDragStart(gameObject);
+    });
+
+    this.input.on('drag', (pointer: Phaser.Input.Pointer, gameObject: Phaser.GameObjects.Sprite, dragX: number, dragY: number) => {
+      this.handleDrag(gameObject, dragX, dragY);
+    });
+
+    this.input.on('dragend', (pointer: Phaser.Input.Pointer, gameObject: Phaser.GameObjects.Sprite) => {
+      this.handleDragEnd(pointer, gameObject);
     });
 
     // Handle resize
     this.scale.on('resize', this.handleResize, this);
+  }
+
+  private isFlipped(): boolean {
+    return this.currentState?.orientation === 'black';
   }
 
   private drawBoardSquares() {
@@ -95,14 +128,21 @@ export class ChessboardScene extends Phaser.Scene {
     }
   }
 
-  private drawCoordinates() {
-    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+  private drawCoordinates(orientation: BoardOrientation) {
+    this.coordTexts.forEach((t) => t.destroy());
+    this.coordTexts = [];
 
-    // Add file and rank markers around board
+    const isBlack = orientation === 'black';
+    const files = isBlack
+      ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']
+      : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const ranks = isBlack
+      ? ['1', '2', '3', '4', '5', '6', '7', '8']
+      : ['8', '7', '6', '5', '4', '3', '2', '1'];
+
     for (let i = 0; i < 8; i++) {
       // Files (bottom)
-      this.add.text(
+      const fileText = this.add.text(
         this.boardOffset.x + i * this.squareSize + this.squareSize / 2,
         this.boardOffset.y + 8 * this.squareSize + 6,
         files[i],
@@ -112,9 +152,10 @@ export class ChessboardScene extends Phaser.Scene {
           color: '#a6863a',
         }
       ).setOrigin(0.5, 0);
+      this.coordTexts.push(fileText);
 
       // Ranks (left)
-      this.add.text(
+      const rankText = this.add.text(
         this.boardOffset.x - 12,
         this.boardOffset.y + i * this.squareSize + this.squareSize / 2,
         ranks[i],
@@ -124,6 +165,7 @@ export class ChessboardScene extends Phaser.Scene {
           color: '#a6863a',
         }
       ).setOrigin(1, 0.5);
+      this.coordTexts.push(rankText);
     }
   }
 
@@ -138,20 +180,85 @@ export class ChessboardScene extends Phaser.Scene {
     const fileIdx = Math.floor(relX / this.squareSize);
     const rankIdx = Math.floor(relY / this.squareSize);
 
-    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+    const isBlack = this.isFlipped();
+    const files = isBlack
+      ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']
+      : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const ranks = isBlack
+      ? ['1', '2', '3', '4', '5', '6', '7', '8']
+      : ['8', '7', '6', '5', '4', '3', '2', '1'];
 
-    const squareName = `${files[fileIdx]}${ranks[rankIdx]}` as Square;
-    return squareName;
+    return `${files[fileIdx]}${ranks[rankIdx]}` as Square;
   }
 
-  private handlePointerDown(pointer: Phaser.Input.Pointer) {
-    const square = this.getSquareFromPointer(pointer);
-    chessController.selectSquare(square);
+  private squareToCoords(square: Square): { x: number; y: number } {
+    const fileChar = square[0];
+    const rankChar = square[1];
+
+    let fileIdx: number;
+    let rankIdx: number;
+
+    if (this.isFlipped()) {
+      fileIdx = 'h'.charCodeAt(0) - fileChar.charCodeAt(0);
+      rankIdx = parseInt(rankChar, 10) - 1;
+    } else {
+      fileIdx = fileChar.charCodeAt(0) - 'a'.charCodeAt(0);
+      rankIdx = 8 - parseInt(rankChar, 10);
+    }
+
+    return {
+      x: fileIdx * this.squareSize,
+      y: rankIdx * this.squareSize,
+    };
+  }
+
+  private handleDragStart(sprite: Phaser.GameObjects.Sprite) {
+    const square = sprite.getData('square') as Square;
+    if (!square || !this.activeController) return;
+
+    const piece = this.activeController.getPieceAt(square);
+    if (!piece || piece.color !== this.currentState?.turn) return;
+
+    this.isDraggingPiece = true;
+    this.draggedSquare = square;
+    this.draggedSpriteOrigin = { x: sprite.x, y: sprite.y };
+
+    // Select square in controller to draw legal move dots
+    this.activeController.selectSquare(square);
+
+    // Bring sprite to front
+    sprite.setDepth(100);
+  }
+
+  private handleDrag(sprite: Phaser.GameObjects.Sprite, dragX: number, dragY: number) {
+    if (!this.isDraggingPiece) return;
+    sprite.setPosition(dragX, dragY);
+  }
+
+  private handleDragEnd(pointer: Phaser.Input.Pointer, sprite: Phaser.GameObjects.Sprite) {
+    if (!this.isDraggingPiece || !this.draggedSquare) return;
+
+    const fromSquare = this.draggedSquare;
+    const toSquare = this.getSquareFromPointer(pointer);
+
+    this.isDraggingPiece = false;
+    this.draggedSquare = null;
+    sprite.setDepth(10);
+
+    if (toSquare && toSquare !== fromSquare && this.activeController) {
+      const moved = this.activeController.attemptMove(fromSquare, toSquare);
+      if (!moved && this.draggedSpriteOrigin) {
+        // Snap back to origin
+        sprite.setPosition(this.draggedSpriteOrigin.x, this.draggedSpriteOrigin.y);
+      }
+    } else if (this.draggedSpriteOrigin) {
+      sprite.setPosition(this.draggedSpriteOrigin.x, this.draggedSpriteOrigin.y);
+    }
   }
 
   private renderGameState(state: ChessGameState) {
     this.highlightGraphics.clear();
+    this.drawCoordinates(state.orientation || 'white');
 
     // 1. Draw last move highlight
     if (state.lastMove) {
@@ -166,7 +273,7 @@ export class ChessboardScene extends Phaser.Scene {
     // 2. Draw selected square highlight
     if (state.selectedSquare) {
       const coords = this.squareToCoords(state.selectedSquare);
-      this.highlightGraphics.fillStyle(0xe2b857, 0.5);
+      this.highlightGraphics.fillStyle(0xe2b857, 0.45);
       this.highlightGraphics.fillRect(coords.x, coords.y, this.squareSize, this.squareSize);
       this.highlightGraphics.lineStyle(2, 0xffe484, 0.9);
       this.highlightGraphics.strokeRect(coords.x + 1, coords.y + 1, this.squareSize - 2, this.squareSize - 2);
@@ -174,10 +281,10 @@ export class ChessboardScene extends Phaser.Scene {
       // 3. Draw legal move indicators
       for (const dest of state.legalMovesForSelected) {
         const destCoords = this.squareToCoords(dest);
-        const targetPiece = chessController.getPieceAt(dest);
+        const targetPiece = this.activeController?.getPieceAt(dest);
 
         if (targetPiece) {
-          // Capture target: outer glowing ring
+          // Capture target: outer glowing red ring
           this.highlightGraphics.lineStyle(3, 0xef4444, 0.85);
           this.highlightGraphics.strokeCircle(
             destCoords.x + this.squareSize / 2,
@@ -197,8 +304,8 @@ export class ChessboardScene extends Phaser.Scene {
     }
 
     // 4. Highlight checked king
-    if (state.isCheck) {
-      const board = chessController.getBoard();
+    if (state.isCheck && this.activeController) {
+      const board = this.activeController.getBoard();
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
           const piece = board[r][c];
@@ -213,21 +320,13 @@ export class ChessboardScene extends Phaser.Scene {
       }
     }
 
-    // 5. Update pieces on board
+    // 5. Update piece sprites
     this.updatePieces(state);
   }
 
-  private squareToCoords(square: Square): { x: number; y: number } {
-    const file = square.charCodeAt(0) - 'a'.charCodeAt(0);
-    const rank = 8 - parseInt(square[1], 10);
-    return {
-      x: file * this.squareSize,
-      y: rank * this.squareSize,
-    };
-  }
-
   private updatePieces(state: ChessGameState) {
-    const board = chessController.getBoard();
+    if (!this.activeController) return;
+    const board = this.activeController.getBoard();
     const activeSquares = new Set<string>();
 
     for (let r = 0; r < 8; r++) {
@@ -246,16 +345,21 @@ export class ChessboardScene extends Phaser.Scene {
           let sprite = this.pieceSprites.get(squareName);
 
           if (!sprite) {
-            // Create piece sprite
             sprite = this.add.sprite(posX, posY, textureKey);
             sprite.setDisplaySize(this.squareSize * 0.85, this.squareSize * 0.85);
+            sprite.setData('square', squareName);
+            sprite.setInteractive({ draggable: true });
+            sprite.setDepth(10);
             this.boardContainer.add(sprite);
             this.pieceSprites.set(squareName, sprite);
           } else {
             if (sprite.texture.key !== textureKey) {
               sprite.setTexture(textureKey);
             }
-            sprite.setPosition(posX, posY);
+            if (!this.isDraggingPiece || this.draggedSquare !== squareName) {
+              sprite.setPosition(posX, posY);
+            }
+            sprite.setData('square', squareName);
             sprite.setDisplaySize(this.squareSize * 0.85, this.squareSize * 0.85);
           }
         }
@@ -288,9 +392,8 @@ export class ChessboardScene extends Phaser.Scene {
   }
 
   shutdown() {
-    if (this.unsubscribe) {
-      this.unsubscribe();
-    }
+    if (this.unsubscribeSession) this.unsubscribeSession();
+    if (this.unsubscribeController) this.unsubscribeController();
     this.scale.off('resize', this.handleResize, this);
   }
 

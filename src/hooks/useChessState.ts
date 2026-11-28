@@ -1,16 +1,36 @@
 import { useState, useEffect } from 'react';
-import { chessController } from '../services/ChessController';
+import { sessionManager, ChessController } from '../services/ChessController';
 import { ChessGameState } from '../types/chess';
 
-export function useChessState(): ChessGameState {
-  const [state, setState] = useState<ChessGameState>(() => chessController.getState());
+export function useChessState(customController?: ChessController): ChessGameState {
+  const [controller, setController] = useState<ChessController>(
+    () => customController || sessionManager.getActiveController()
+  );
+  const [state, setState] = useState<ChessGameState>(() => controller.getState());
 
   useEffect(() => {
-    const unsubscribe = chessController.subscribe(newState => {
-      setState(newState);
+    if (customController) {
+      setController(customController);
+      return customController.subscribe((newState) => {
+        setState(newState);
+      });
+    }
+
+    // Follow active session
+    let unsubState: (() => void) | undefined;
+    const unsubSession = sessionManager.subscribeActive((activeCtrl) => {
+      setController(activeCtrl);
+      if (unsubState) unsubState();
+      unsubState = activeCtrl.subscribe((newState) => {
+        setState(newState);
+      });
     });
-    return unsubscribe;
-  }, []);
+
+    return () => {
+      unsubSession();
+      if (unsubState) unsubState();
+    };
+  }, [customController]);
 
   return state;
 }

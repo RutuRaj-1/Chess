@@ -1,11 +1,23 @@
-import React from 'react';
-import { Shield, Sparkles, Flame, Volume2, Trophy } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Shield, Flame, Volume2, VolumeX, Trophy } from 'lucide-react';
+import { audioManager } from '../../services/AudioManager';
 
-interface HeaderProps {
-  onToggleSound?: () => void;
-}
+export const Header: React.FC = () => {
+  const [muted, setMuted] = useState<boolean>(() => audioManager.isMuted());
 
-export const Header: React.FC<HeaderProps> = () => {
+  useEffect(() => {
+    return audioManager.subscribe((isMuted) => {
+      setMuted(isMuted);
+    });
+  }, []);
+
+  const handleToggleSound = () => {
+    const nextMuted = audioManager.toggleMute();
+    if (!nextMuted) {
+      audioManager.play('select');
+    }
+  };
+
   return (
     <header className="h-16 px-6 bg-atlas-card/90 border-b border-atlas-border flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
       {/* Brand */}
@@ -56,11 +68,18 @@ export const Header: React.FC<HeaderProps> = () => {
           <span>Cadet Elo: 1200</span>
         </div>
 
+        {/* Audio Mute/Unmute Toggle */}
         <button 
-          aria-label="Toggle ambient audio" 
+          onClick={handleToggleSound}
+          title={muted ? 'Unmute Board Audio' : 'Mute Board Audio'}
+          aria-label={muted ? 'Unmute Board Audio' : 'Mute Board Audio'} 
           className="p-2 rounded-lg text-gray-400 hover:text-atlas-gold hover:bg-atlas-hover transition"
         >
-          <Volume2 className="w-5 h-5" />
+          {muted ? (
+            <VolumeX className="w-5 h-5 text-gray-500" />
+          ) : (
+            <Volume2 className="w-5 h-5 text-atlas-gold" />
+          )}
         </button>
       </div>
     </header>

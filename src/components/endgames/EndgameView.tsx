@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { VERIFIED_ENDGAMES, EndgamePattern } from '../../content/endgame';
-import { chessController } from '../../services/ChessController';
+import { sessionManager } from '../../services/ChessController';
 import { Castle, Play, ChevronRight, ShieldCheck, Flag } from 'lucide-react';
 
 interface EndgameViewProps {
@@ -11,7 +11,9 @@ export const EndgameView: React.FC<EndgameViewProps> = ({ onNavigateToBoard }) =
   const [selectedEndgame, setSelectedEndgame] = useState<EndgamePattern>(VERIFIED_ENDGAMES[0]);
 
   const handleLoadEndgame = (endgame: EndgamePattern) => {
-    chessController.loadFen(endgame.fen);
+    const ctrl = sessionManager.getSession('sandbox');
+    sessionManager.setActiveSession('sandbox');
+    ctrl.loadFen(endgame.fen);
     onNavigateToBoard();
   };
 

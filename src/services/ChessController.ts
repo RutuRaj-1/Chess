@@ -1,19 +1,49 @@
 import { Chess, Square, Move, Color, PieceSymbol } from 'chess.js';
 import { ChessGameState, MoveRecord } from '../types/chess';
+import { audioManager } from './AudioManager';
 
 export type ChessStateListener = (state: ChessGameState) => void;
+export type BoardOrientation = 'white' | 'black';
 
-class ChessController {
+export interface PendingPromotion {
+  from: Square;
+  to: Square;
+}
+
+export class ChessController {
+  public readonly id: string;
   private game: Chess;
   private listeners: Set<ChessStateListener> = new Set();
   private selectedSquare: Square | null = null;
   private moveHistory: MoveRecord[] = [];
   private historyStack: { fen: string; lastMove: { from: Square; to: Square } | null }[] = [];
-  private redoStack: string[] = [];
+  private orientation: BoardOrientation = 'white';
+  private pendingPromotion: PendingPromotion | null = null;
 
-  constructor() {
+  constructor(id: string = 'default') {
+    this.id = id;
     this.game = new Chess();
     this.historyStack.push({ fen: this.game.fen(), lastMove: null });
+  }
+
+  public getOrientation(): BoardOrientation {
+    return this.orientation;
+  }
+
+  public setOrientation(orientation: BoardOrientation): void {
+    if (this.orientation !== orientation) {
+      this.orientation = orientation;
+      this.notify();
+    }
+  }
+
+  public getPendingPromotion(): PendingPromotion | null {
+    return this.pendingPromotion;
+  }
+
+  public cancelPendingPromotion(): void {
+    this.pendingPromotion = null;
+    this.notify();
   }
 
   public getState(): ChessGameState {
@@ -25,7 +55,6 @@ class ChessController {
     for (const m of history) {
       if (m.captured) {
         if (m.color === 'w') {
-          // White captured a black piece
           capturedBlack.push(m.captured);
         } else {
           capturedWhite.push(m.captured);
@@ -60,6 +89,8 @@ class ChessController {
       capturedBlack,
       halfMoves: this.game.moveNumber(),
       fullMoves: Math.floor((this.moveHistory.length / 2) + 1),
+      orientation: this.orientation,
+      pendingPromotion: this.pendingPromotion,
     };
   }
 
@@ -77,29 +108,79 @@ class ChessController {
   }
 
   public selectSquare(square: Square | null): void {
+    if (this.pendingPromotion) return;
+
     if (this.selectedSquare === square) {
       this.selectedSquare = null;
+      this.notify();
     } else if (square) {
       const piece = this.game.get(square);
       if (piece && piece.color === this.game.turn()) {
         this.selectedSquare = square;
+        audioManager.play('select');
+        this.notify();
       } else if (this.selectedSquare) {
         // Try to move from previous selection to this square
-        const moved = this.makeMove(this.selectedSquare, square);
+        const moved = this.attemptMove(this.selectedSquare, square);
         if (!moved) {
           this.selectedSquare = null;
+          this.notify();
         }
       } else {
         this.selectedSquare = null;
+        this.notify();
       }
     } else {
       this.selectedSquare = null;
+      this.notify();
     }
-    this.notify();
   }
 
-  public makeMove(from: Square, to: Square, promotion: PieceSymbol = 'q'): boolean {
+  /**
+   * Attempts a move. Checks if pawn promotion is required.
+   * If promotion is required and not specified, sets pendingPromotion state.
+   */
+  public attemptMove(from: Square, to: Square, promotionPiece?: PieceSymbol): boolean {
+    const piece = this.game.get(from);
+    if (!piece) {
+      audioManager.play('illegal');
+      return false;
+    }
+
+    // Check if this is a pawn reaching promotion rank
+    const isPawn = piece.type === 'p';
+    const isPromotionRank = (piece.color === 'w' && to[1] === '8') || (piece.color === 'b' && to[1] === '1');
+
+    if (isPawn && isPromotionRank && !promotionPiece) {
+      // Check if move to that square is actually legal
+      const legalMoves = this.game.moves({ square: from, verbose: true });
+      const canMoveTo = legalMoves.some(m => m.to === to);
+      if (canMoveTo) {
+        this.pendingPromotion = { from, to };
+        this.selectedSquare = null;
+        this.notify();
+        return true;
+      } else {
+        audioManager.play('illegal');
+        return false;
+      }
+    }
+
+    return this.makeMove(from, to, promotionPiece || 'q');
+  }
+
+  public resolvePromotion(piece: PieceSymbol): boolean {
+    if (!this.pendingPromotion) return false;
+    const { from, to } = this.pendingPromotion;
+    this.pendingPromotion = null;
+    return this.makeMove(from, to, piece);
+  }
+
+  public makeMove(from: Square, to: Square, promotion: PieceSymbol = 'q', playSound: boolean = true): boolean {
     try {
+      const piece = this.game.get(from);
+      const isCastling = piece?.type === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2;
+
       const move = this.game.move({
         from,
         to,
@@ -108,7 +189,7 @@ class ChessController {
 
       if (move) {
         this.selectedSquare = null;
-        this.redoStack = [];
+        this.pendingPromotion = null;
         const record: MoveRecord = {
           san: move.san,
           from: move.from as Square,
@@ -121,21 +202,38 @@ class ChessController {
         };
         this.moveHistory.push(record);
         this.historyStack.push({ fen: this.game.fen(), lastMove: { from, to } });
+
+        if (playSound) {
+          if (this.game.inCheck()) {
+            audioManager.play('check');
+          } else if (move.captured) {
+            audioManager.play('capture');
+          } else if (isCastling) {
+            audioManager.play('castle');
+          } else {
+            audioManager.play('move');
+          }
+        }
+
         this.notify();
         return true;
       }
     } catch {
       // Illegal move
     }
+
+    if (playSound) {
+      audioManager.play('illegal');
+    }
     return false;
   }
 
-  public makeSanMove(san: string): boolean {
+  public makeSanMove(san: string, playSound: boolean = true): boolean {
     try {
       const move = this.game.move(san);
       if (move) {
         this.selectedSquare = null;
-        this.redoStack = [];
+        this.pendingPromotion = null;
         const record: MoveRecord = {
           san: move.san,
           from: move.from as Square,
@@ -151,6 +249,17 @@ class ChessController {
           fen: this.game.fen(),
           lastMove: { from: move.from as Square, to: move.to as Square },
         });
+
+        if (playSound) {
+          if (this.game.inCheck()) {
+            audioManager.play('check');
+          } else if (move.captured) {
+            audioManager.play('capture');
+          } else {
+            audioManager.play('move');
+          }
+        }
+
         this.notify();
         return true;
       }
@@ -160,35 +269,45 @@ class ChessController {
     return false;
   }
 
-  public undo(): boolean {
+  public undo(playSound: boolean = true): boolean {
     if (this.moveHistory.length === 0) return false;
     const undone = this.game.undo();
     if (undone) {
       this.selectedSquare = null;
+      this.pendingPromotion = null;
       this.moveHistory.pop();
       this.historyStack.pop();
+      if (playSound) {
+        audioManager.play('move');
+      }
       this.notify();
       return true;
     }
     return false;
   }
 
-  public reset(): void {
+  public reset(playSound: boolean = false): void {
     this.game.reset();
     this.selectedSquare = null;
+    this.pendingPromotion = null;
     this.moveHistory = [];
     this.historyStack = [{ fen: this.game.fen(), lastMove: null }];
-    this.redoStack = [];
+    if (playSound) {
+      audioManager.play('select');
+    }
     this.notify();
   }
 
-  public loadFen(fen: string): boolean {
+  public loadFen(fen: string, playSound: boolean = false): boolean {
     try {
       this.game.load(fen);
       this.selectedSquare = null;
+      this.pendingPromotion = null;
       this.moveHistory = [];
       this.historyStack = [{ fen: this.game.fen(), lastMove: null }];
-      this.redoStack = [];
+      if (playSound) {
+        audioManager.play('select');
+      }
       this.notify();
       return true;
     } catch {
@@ -214,5 +333,57 @@ class ChessController {
   }
 }
 
-// Global shared singleton for the application
-export const chessController = new ChessController();
+/**
+ * Multi-Session Manager:
+ * Maintains independent controllers for each mode (lesson, opening, tactics, sandbox)
+ * while routing active observer events.
+ */
+class ChessSessionManager {
+  private sessions: Map<string, ChessController> = new Map();
+  private activeId: string = 'sandbox';
+  private activeListeners: Set<(controller: ChessController) => void> = new Set();
+
+  constructor() {
+    this.sessions.set('sandbox', new ChessController('sandbox'));
+    this.sessions.set('lesson', new ChessController('lesson'));
+    this.sessions.set('opening', new ChessController('opening'));
+    this.sessions.set('tactics', new ChessController('tactics'));
+  }
+
+  public getSession(id: string): ChessController {
+    let controller = this.sessions.get(id);
+    if (!controller) {
+      controller = new ChessController(id);
+      this.sessions.set(id, controller);
+    }
+    return controller;
+  }
+
+  public getActiveController(): ChessController {
+    return this.getSession(this.activeId);
+  }
+
+  public getActiveId(): string {
+    return this.activeId;
+  }
+
+  public setActiveSession(id: string): ChessController {
+    if (this.activeId !== id) {
+      this.activeId = id;
+      const active = this.getSession(id);
+      this.activeListeners.forEach(fn => fn(active));
+    }
+    return this.getActiveController();
+  }
+
+  public subscribeActive(listener: (controller: ChessController) => void): () => void {
+    this.activeListeners.add(listener);
+    listener(this.getActiveController());
+    return () => this.activeListeners.delete(listener);
+  }
+}
+
+export const sessionManager = new ChessSessionManager();
+
+// Global backwards-compatible delegate pointing to active session
+export const chessController = sessionManager.getActiveController();

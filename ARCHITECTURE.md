@@ -2,107 +2,106 @@
 
 ## 1. Architectural Overview
 
-The Chess Atlas integrates high-performance visual game rendering with rich, accessible web UI components. The system combines **React 18**, **Phaser 3**, **Chess.js**, **Stockfish**, and a **Central Shared Chess Controller**.
+The Chess Atlas combines high-performance visual game rendering with rich, accessible web UI components. The platform is built on **React 18**, **Phaser 3**, **Chess.js**, a self-hosted **Stockfish Web Worker**, a procedural **Web Audio Manager**, and a **Multi-Session Chess State Architecture**.
 
 ```
-+--------------------------------------------------------------------------+
-|                                REACT ROOT                                |
-|  +--------------------+  +--------------------------------------------+  |
-|  |     Header UI      |  |  Sidebar: Navigation / World Selector      |  |
-|  +--------------------+  +--------------------------------------------+  |
-|                                                                          |
-|  +--------------------------------------------------------------------+  |
-|  |                           MAIN VIEW                                |  |
-|  |  +-------------------------------+  +---------------------------+  |  |
-|  |  |      PHASER CONTAINER         |  |   REACT CONTROL PANELS    |  |  |
-|  |  |  +-------------------------+  |  |  - Step Explanations      |  |  |
-|  |  |  |       Phaser 3          |  |  |  - Move History (SAN)     |  |  |
-|  |  |  |  - BootScene            |  |  |  - Hints & Solution State |  |  |
-|  |  |  |  - PreloadScene         |  |  |  - Board Controls (Reset) |  |  |
-|  |  |  |  - ChessboardScene      |  |  +---------------------------+  |  |
-|  |  |  |  - AcademyScene         |  |                                 |  |
-|  |  |  +-------------------------+  |                                 |  |
-|  |  +-------------------------------+                                 |  |
-|  +--------------------------------------------------------------------+  |
-+------------------------------------┬-------------------------------------+
++-----------------------------------------------------------------------------------+
+|                                     REACT ROOT                                    |
+|  +--------------------+  +-----------------------------------------------------+  |
+|  |     Header UI      |  |  Sidebar: Navigation / World Selector / Sound Toggle|  |
+|  +--------------------+  +-----------------------------------------------------+  |
+|                                                                                   |
+|  +-----------------------------------------------------------------------------+  |
+|  |                           ACTIVE WORLD VIEW                                 |  |
+|  |  +-------------------------------+  +------------------------------------+  |  |
+|  |  |      PHASER CONTAINER         |  |       REACT EDUCATIONAL PANELS     |  |  |
+|  |  |  +-------------------------+  |  |  - Opening Variation Tree          |  |  |
+|  |  |  |       Phaser 3          |  |  |  - Tactical Puzzle Solver & Hints  |  |  |
+|  |  |  |  - Drag-and-Drop        |  |  |  - Move Annotations & Threat Plans |  |  |
+|  |  |  |  - Click-to-Move        |  |  |  - Move Chronology (SAN)           |  |  |
+|  |  |  |  - Promotion Dialog     |  |  |  - Stockfish Engine Analysis Panel |  |  |
+|  |  |  |  - Dynamic Orientation  |  |  +------------------------------------+  |  |
+|  |  |  +-------------------------+  |                                          |  |
+|  |  +-------------------------------+                                          |  |
+|  +-----------------------------------------------------------------------------+  |
++------------------------------------┬----------------------------------------------+
                                      │
                                      ▼
                      +───────────────────────────────+
-                     │    SHARED CHESS CONTROLLER    │
-                     │  - Authoritative game state   │
-                     │  - Event Emitter / Subscribe  │
-                     │  - Move validation & history  │
+                     │     CHESS SESSION MANAGER     │
+                     │  - 'lesson' session           │
+                     │  - 'opening' session          │
+                     │  - 'tactics' session          │
+                     │  - 'sandbox' session          │
+                     │  - Authoritative controllers  │
                      +───────────────┬───────────────+
                                      │
-                                     ▼
-                     +───────────────────────────────+
-                     │           CHESS.JS            │
-                     │  - Legal move generation      │
-                     │  - Check / Checkmate rules    │
-                     │  - FEN / PGN serialization    │
-                     +───────────────────────────────+
+                 ┌───────────────────┴───────────────────┐
+                 ▼                                       ▼
+  +───────────────────────────────+       +───────────────────────────────+
+  |           CHESS.JS            |       |       STOCKFISH SERVICE       |
+  |  - Legal move generation      |       |  - Web Worker (/engine/...)   |
+  |  - Check / Checkmate rules    |       |  - UCI Parser & Evaluation    |
+  |  - FEN / PGN serialization    |       |  - White-relative perspective |
+  |  - Turn & castling rights     |       |  - Generation ID cancellation |
+  +───────────────────────────────+       +───────────────────────────────+
 ```
 
 ---
 
-## 2. Responsibilities Partitioning
+## 2. Multi-Session Chess State Architecture
 
-### React Responsibilities:
-- **Application Routing & Navigation**: Top header, sidebar world navigation, dashboard views, search/filter inputs.
-- **Educational Panels**: Rich markdown explanations, tactical hints, XP progress meters, achievements, user profile.
-- **Move History & Chronology**: Scrollable, clickable algebraic notation table.
-- **State Subscription**: Uses the `useChessState` hook to subscribe to controller updates without re-rendering Phaser unnecessarily.
-
-### Phaser 3 Responsibilities:
-- **Scene Lifecycle**: Managing GPU/Canvas rendering pipeline, display resolution, scaling, and scene transitions (`BootScene` -> `PreloadScene` -> `ChessboardScene` / `AcademyScene`).
-- **Interactive Board Surface**: Square rendering, dynamic coordinate labels, file/rank highlights, pointer collision detection.
-- **Visual Feedback**:
-  - Subtle gold tint for last move `(from -> to)`.
-  - Focused gold border for selected square.
-  - Gold target dots for quiet legal destinations.
-  - Red pulsing rings for capture targets.
-  - Red emergency glow under checked King.
-- **Piece Sprites & Transitions**: Instant or tweened movement of crisp SVG piece assets.
+In Phase 2, The Chess Atlas transitioned from a single global controller to an isolated **Multi-Session Architecture** via `ChessSessionManager` (`src/services/ChessController.ts`):
+- **Session Isolation**: Opening exploration, tactical drills, masterclass lessons, and free-play sandbox each maintain their own `ChessController` instance.
+- **Cross-World Preservation**: Navigating between the Opening Kingdom and Tactical Arena never clobbers active board states or variation trees.
+- **Active Delegation**: The Phaser chessboard and shared hooks dynamically listen to `sessionManager.subscribeActive()`, syncing automatically with whichever realm the user is currently exploring.
 
 ---
 
-## 3. The Shared Chess Controller (`ChessController.ts`)
+## 3. Stockfish Engine Web Worker Integration
 
-To avoid race conditions or dual-state divergences between the React DOM and the Phaser Canvas, all game-state mutations flow strictly through `chessController`:
-
-- **Single Source of Truth**: Houses the underlying `Chess` instance.
-- **Pub/Sub Mechanism**: Implements `subscribe(listener: (state: ChessGameState) => void)`. When any move is made (either via clicking squares in Phaser or clicking a move in React), all subscribers receive the updated immutable state snapshot.
-- **Move Validation**:
-  - `makeMove(from: Square, to: Square, promotion?: PieceSymbol): boolean`
-  - `makeSanMove(san: string): boolean`
-  - `selectSquare(square: Square | null): void`
-  - `undo(): boolean`
-  - `reset(): void`
-  - `loadFen(fen: string): boolean`
-
----
-
-## 4. Asset Pipeline & Texture Management
-
-Rather than depending on external image hosts or heavy raster files, piece textures are generated via inlined, optimized SVG data URIs (`src/game/assets/pieces.ts`).
-- Supports crisp high-DPI retina displays.
-- Zero network latency or missing asset errors.
-- Phaser loads textures during `PreloadScene` via `textures.addBase64()`.
+The engine analysis runs completely off the main thread inside a dedicated Web Worker to guarantee 60fps rendering in Phaser:
+- **Local Engine Distribution**: Self-hosted Stockfish 10.0.2 / WebAssembly assets served directly from `public/engine/stockfish.js` and `public/engine/stockfish.wasm` under the GNU GPL v3 license. Zero runtime dependency on external CDNs.
+- **UCI Protocol Lifecycle**:
+  1. Spawns Web Worker and initiates handshake: `uci` ➔ `uciok` ➔ `isready` ➔ `readyok`.
+  2. Submits position via `ucinewgame` followed by `position fen <fen>`.
+  3. Commands search: `go depth <N>` (depths 8, 12, 16, 20).
+  4. Parses real-time `info` packets containing depth, selective depth, score (centipawns or mate), nodes, nps, and principal variation (PV).
+  5. Concludes on `bestmove <uci>` or explicit `stop`.
+- **Perspective Normalization**: Stockfish UCI reports scores relative to the side to move. The `UCIParser` normalizes all scores to **White's perspective** (+ means White advantage, - means Black advantage) and computes win probability using the FIDE/Lichess logistic formula.
+- **Race Condition & Stale Response Safety**: Each analysis request increments a `generationId`. Messages arriving from previous generation searches are discarded immediately.
+- **PV to SAN Conversion**: The parser clones the active FEN inside a headless `Chess` instance and maps raw UCI tokens (`e2e4 e7e5`) into verified Standard Algebraic Notation (`1. e4 e5`).
 
 ---
 
-## 5. Stockfish Engine Architecture (Future Roadmap)
+## 4. Interactive Board Mechanics (Phaser 3)
 
-In subsequent phases, the engine will run inside a dedicated **Web Worker**:
-1. Main thread dispatches UCI commands (`position fen ...`, `go depth 18`) without blocking React rendering or Phaser 60fps animations.
-2. Worker returns evaluation scores (`info score cp 45`, `mate -2`), candidate moves, and principal variation (PV).
-3. React renders an evaluation bar and engine recommendation arrows.
+### Drag-and-Drop & Click-to-Move
+`ChessboardScene.ts` supports both desktop/touch drag-and-drop and traditional click-to-move:
+- Dragging a piece brings its sprite to depth 100 and highlights valid destination squares (subtle gold dots for quiet moves, red rings for captures).
+- Dropping on an illegal square or outside the board smoothly resets the piece to its origin without state corruption.
+- Clicking without dragging acts as standard click-to-select.
+
+### Pawn Promotion Modal
+`PhaserGameContainer.tsx` intercepts pawn advances to the 8th rank via `attemptMove()`, presenting an interactive promotion dialog (Queen, Rook, Bishop, Knight) with high-DPI vector artwork. Auto-queen assumptions are eliminated.
+
+### Board Orientation
+Boards can be viewed from either White's or Black's perspective (`controller.setOrientation('black')`). Tactical puzzles automatically orient the board to the solver's side to move, recalculating square coordinates and sprite positions dynamically.
 
 ---
 
-## 6. Backend & Persistence (Future Roadmap)
+## 5. Procedural Web Audio System
 
-- **Supabase**:
-  - Auth: OAuth & email authentication.
-  - PostgreSQL schema: Users, lesson_progress, tactical_ratings, completed_challenges.
-  - Row Level Security (RLS) ensuring user privacy and data integrity.
+`src/services/AudioManager.ts` implements a Web Audio API procedural sound synthesizer:
+- **Zero Audio Assets**: Sounds are generated purely via AudioContext oscillators (sine, triangle, square, sawtooth), envelope shaping, and frequency ramps.
+- **Latency & Reliability**: Instantaneous response with zero network requests or audio decoding errors.
+- **Sound Events**:
+  - `select`: 800Hz gentle tick.
+  - `move`: tactile woody thud.
+  - `capture`: sharp impact thud.
+  - `castle`: double piece tap.
+  - `check`: harmonic dual chime (587Hz / 880Hz).
+  - `illegal`: low discordant warning buzz.
+  - `success`: ascending major triad flourish (C-E-G-C).
+  - `failure`: descending minor tone.
+- **Mute Persistence**: Preferences persist in `localStorage` and toggle via the application Header.
