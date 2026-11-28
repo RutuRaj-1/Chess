@@ -1,0 +1,68 @@
+import React from 'react';
+import { Shield, Sparkles, Flame, Volume2, Trophy } from 'lucide-react';
+
+interface HeaderProps {
+  onToggleSound?: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = () => {
+  return (
+    <header className="h-16 px-6 bg-atlas-card/90 border-b border-atlas-border flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
+      {/* Brand */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-atlas-gold to-atlas-goldDim flex items-center justify-center shadow-gold-glow">
+          <Shield className="w-6 h-6 text-atlas-bg" />
+        </div>
+        <div>
+          <span className="font-serif text-lg tracking-wider text-atlas-ivory font-bold block leading-tight">
+            THE CHESS ATLAS
+          </span>
+          <span className="text-[10px] tracking-widest text-atlas-gold font-mono uppercase">
+            Academy & Game Universe
+          </span>
+        </div>
+      </div>
+
+      {/* Player Progression & Badges */}
+      <div className="flex items-center gap-6">
+        {/* Streak */}
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-atlas-panel border border-atlas-border text-xs text-atlas-ivory">
+          <Flame className="w-4 h-4 text-orange-400 fill-orange-400/20" />
+          <span className="font-mono font-semibold">5 Days</span>
+        </div>
+
+        {/* Level & XP */}
+        <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-lg bg-atlas-panel border border-atlas-border">
+          <div className="w-7 h-7 rounded-full bg-atlas-gold/20 border border-atlas-gold/40 flex items-center justify-center text-atlas-gold text-xs font-bold font-mono">
+            4
+          </div>
+          <div className="hidden md:block">
+            <div className="flex justify-between items-center text-[11px] font-mono mb-1 gap-4">
+              <span className="text-atlas-gold font-semibold">Acolyte</span>
+              <span className="text-gray-400">2,450 / 3,000 XP</span>
+            </div>
+            <div className="w-32 h-1.5 rounded-full bg-atlas-bg overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-atlas-goldDim to-atlas-gold rounded-full transition-all duration-500" 
+                style={{ width: '81%' }} 
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Master Rank */}
+        <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-lg bg-atlas-gold/10 border border-atlas-gold/30 text-atlas-gold text-xs font-medium">
+          <Trophy className="w-3.5 h-3.5" />
+          <span>Cadet Elo: 1200</span>
+        </div>
+
+        <button 
+          aria-label="Toggle ambient audio" 
+          className="p-2 rounded-lg text-gray-400 hover:text-atlas-gold hover:bg-atlas-hover transition"
+        >
+          <Volume2 className="w-5 h-5" />
+        </button>
+      </div>
+    </header>
+  );
+};
