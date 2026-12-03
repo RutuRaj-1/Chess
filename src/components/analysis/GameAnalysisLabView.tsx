@@ -822,7 +822,7 @@ export const GameAnalysisLabView: React.FC<GameAnalysisLabViewProps> = ({
                 </p>
 
                 {isRunningThisGame ? (
-                  <div className="space-y-2">
+                  <div data-testid="analysis-progress" className="space-y-2">
                     <div className="flex justify-between text-xs font-mono text-teal-300">
                       <span>
                         Evaluating ply {jobProgress.currentPly} / {selectedGame.moves.length}

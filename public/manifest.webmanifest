@@ -1,0 +1,20 @@
+{
+  "name": "The Chess Atlas",
+  "short_name": "Chess Atlas",
+  "description": "An interactive visual, gamified chess learning universe powered by Phaser 3, Chess.js, and Stockfish 19 WASM.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d11",
+  "theme_color": "#e2b857",
+  "categories": ["education", "games"],
+  "icons": [
+    {
+      "src": "/atlas-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -280,6 +280,7 @@ export const SparringView: React.FC<SparringViewProps> = ({
         <div className="flex items-center gap-2.5">
           {isGameActive && (
             <div
+              data-testid="sparring-status"
               className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-mono font-semibold ${
                 isEngineThinking
                   ? 'bg-orange-500/15 border-orange-400/40 text-orange-300 animate-pulse'
@@ -507,7 +508,7 @@ export const SparringView: React.FC<SparringViewProps> = ({
           )}
 
           {/* Move History */}
-          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4">
+          <div className="rounded-xl bg-atlas-card border border-atlas-border p-4" data-testid="sparring-move-chronicle">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-mono uppercase tracking-wider text-atlas-goldDim">
                 Move Chronicle

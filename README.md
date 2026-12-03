@@ -4,7 +4,7 @@
 
 ---
 
-## ✨ Implemented Capabilities (Phases 1 – 4)
+## ✨ Implemented Capabilities (Phases 1 – 5)
 
 ### 1. AI Sparring Arena (`Stockfish 19.0.1 Lite WASM`)
 - **Playable Computer Opponent**: Full White, Black, or Random color matches against a dedicated off-thread Stockfish 19 Lite single-threaded NNUE worker (`public/engine/stockfish-19-lite-single.js` + `.wasm`).
@@ -38,6 +38,11 @@
 - **Using Checkmate Vault**: Practise 10 verified mating patterns and counterattacking defence challenges with motif recognition quizzes, 3-step progressive hints, and full solution replay.
 - **Exploring Grandmaster Archives**: Replay 6 historical public-domain master games (*Morphy*, *Anderssen*, *Rubinstein*, *Botvinnik–Capablanca*, *Fischer*), activate **Predict Next Move** mode, read original educational annotations, or open any game in the Analysis Lab.
 
+### 8. Skill Intelligence, Optional Cloud Sync & Offline PWA (Phase 5)
+- **7-Domain Player Skill Radar**: Live Sanctum Dashboard radar chart covering *Openings*, *Tactics*, *Endgames*, *Strategy*, *Checkmates*, *Sparring*, and *Game Analysis* with evidence confidence badges and data-backed study recommendations.
+- **PWA & Offline Learning**: Installable web app (`manifest.webmanifest` + Service Worker `public/sw.js`) with separated caches—open **Profile & Settings** to pre-cache learning modules or explicitly trigger **Download Engine** (~1.87 MB Stockfish WASM) for offline play/analysis.
+- **Optional Cloud Sync**: Runs 100% in **Local-Only Mode** by default with full JSON export/wipe controls. To enable multi-device cloud sync, copy `.env.example` to `.env`, supply `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, run [`supabase/migrations/20261204_phase5_cloud_sync.sql`](supabase/migrations/20261204_phase5_cloud_sync.sql), and opt in via **Profile & Settings**.
+
 ---
 
 ## 🛠️ Engine Requirements & Licensing
@@ -63,4 +68,8 @@ npm run dev
 # 4. Run TypeScript check & production build
 npm run build
 npm run preview
+
+# 5. Run live Chromium Playwright E2E suite (requires prior `npm run build` & `npx playwright install chromium`)
+npm run test:e2e
+npm run test:e2e:report
 ```

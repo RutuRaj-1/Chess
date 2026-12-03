@@ -4,6 +4,7 @@ import { OpeningEntry, OpeningVariation, MoveAnnotation } from '../../types/ches
 import { Chess } from 'chess.js';
 import { sessionManager } from '../../services/ChessController';
 import { boardOverlayService } from '../../services/BoardOverlayService';
+import { academyProgressService } from '../../services/AcademyProgressService';
 import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { EngineAnalysisPanel } from '../engine/EngineAnalysisPanel';
@@ -57,6 +58,12 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
       openingController.makeSanMove(move, false);
     }
     setCurrentMoveIdx(movesToPlay.length - 1);
+    academyProgressService.recordOpeningStudy(
+      opening.id,
+      `opening:${opening.id}:${variation ? variation.id : 'mainline'}`,
+      variation ? `${opening.name}: ${variation.name}` : opening.name,
+      true
+    );
   };
 
   const jumpToMoveIndex = (targetIdx: number) => {

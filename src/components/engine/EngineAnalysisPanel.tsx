@@ -54,6 +54,7 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({
             <div className="font-serif text-sm font-bold text-atlas-ivory flex items-center gap-2">
               <span>{metadata?.name || 'Stockfish 19 Lite'}</span>
               <span
+                data-testid="engine-status"
                 className={`text-[9px] font-mono px-2 py-0.2 rounded-full uppercase ${
                   status === 'analyzing'
                     ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 animate-pulse'
@@ -141,13 +142,13 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="p-2.5 rounded-lg bg-atlas-panel border border-atlas-border/80">
           <div className="text-[10px] text-gray-400 font-mono uppercase">Top Engine Move</div>
-          <div className="font-mono font-bold text-teal-300 text-sm mt-0.5">
+          <div data-testid="engine-best-move" className="font-mono font-bold text-teal-300 text-sm mt-0.5">
             {analysis?.bestMoveSan || (isAnalyzing ? 'Calculating...' : '—')}
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-atlas-panel border border-atlas-border/80">
           <div className="text-[10px] text-gray-400 font-mono uppercase">Search Depth</div>
-          <div className="font-mono font-bold text-atlas-gold text-sm mt-0.5">
+          <div data-testid="engine-depth" className="font-mono font-bold text-atlas-gold text-sm mt-0.5">
             {analysis?.depth ? `${analysis.depth} ply` : isAnalyzing ? 'Starting...' : 'Idle'}
           </div>
         </div>

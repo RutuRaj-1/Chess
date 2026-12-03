@@ -88,7 +88,7 @@ export const EvaluationGraph: React.FC<EvaluationGraphProps> = ({
   };
 
   return (
-    <div className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-2">
+    <div data-testid="evaluation-graph" className="rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-2">
       <div className="flex items-center justify-between text-xs">
         <div className="font-mono uppercase tracking-wider text-atlas-goldDim flex items-center gap-2">
           <span>White-Relative Evaluation Graph</span>

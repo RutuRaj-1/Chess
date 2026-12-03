@@ -3,6 +3,7 @@ import { ProgressionBanner } from './ProgressionBanner';
 import { WorldsGrid } from './WorldsGrid';
 import { DailyChallengeCard } from './DailyChallengeCard';
 import { RecentActivity } from './RecentActivity';
+import { SkillRadarWidget } from './SkillRadarWidget';
 import { ActiveTab } from '../layout/Sidebar';
 import { useSparring } from '../../hooks/useSparring';
 import { useEndgameLesson } from '../../hooks/useEndgameLesson';
@@ -12,6 +13,9 @@ import { gameRepository } from '../../services/analysis/GameRepository';
 import { strategyProgressService } from '../../services/StrategyProgressService';
 import { checkmateProgressService } from '../../services/CheckmateProgressService';
 import { grandmasterProgressService } from '../../services/GrandmasterProgressService';
+import { academyProgressService } from '../../services/AcademyProgressService';
+import { SkillMetricsService } from '../../services/skills/SkillMetricsService';
+import { RecommendationService } from '../../services/skills/RecommendationService';
 import { ENDGAME_LESSONS } from '../../content/endgameLessons';
 import {
   Activity,
@@ -49,34 +53,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
   const [recentGmCount, setRecentGmCount] = useState(
     () => grandmasterProgressService.getRecentList().length
   );
+  const [skillRevision, setSkillRevision] = useState(0);
 
   useEffect(() => {
+    const refreshRadar = () => setSkillRevision((r) => r + 1);
     const u1 = gameRepository.subscribe(() => {
       const all = gameRepository.getAllGames();
       setImportedGamesCount(all.length);
       setLatestImportedGame(all[0]);
       setDraftMistakesCount(gameRepository.getAllSavedOrDraftPuzzles().length);
+      refreshRadar();
     });
     const u2 = strategyProgressService.subscribe(() => {
       setStrategyDone(
         Object.values(strategyProgressService.getAll()).filter((e) => e.completed).length
       );
+      refreshRadar();
     });
     const u3 = checkmateProgressService.subscribe(() => {
       setCheckmatesSolved(
         Object.values(checkmateProgressService.getAll()).filter((e) => e.solved).length
       );
+      refreshRadar();
     });
     const u4 = grandmasterProgressService.subscribe(() => {
       setRecentGmCount(grandmasterProgressService.getRecentList().length);
+      refreshRadar();
     });
+    const u5 = academyProgressService.subscribe(refreshRadar);
     return () => {
       u1();
       u2();
       u3();
       u4();
+      u5();
     };
   }, []);
+
+  const skillTelemetry = React.useMemo(
+    () => SkillMetricsService.collectLiveTelemetry(),
+    [skillRevision, recentGames, progressMap, repertoires]
+  );
+  const skillRadar = React.useMemo(
+    () => SkillMetricsService.computeSnapshot(skillTelemetry),
+    [skillTelemetry]
+  );
+  const recommendations = React.useMemo(
+    () => RecommendationService.generate(skillRadar, skillTelemetry),
+    [skillRadar, skillTelemetry]
+  );
 
   const latestAiGame = recentGames[0];
   const latestAnalysis = latestImportedGame
@@ -92,6 +117,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn">
       {/* Progression Hero */}
       <ProgressionBanner onContinue={() => onNavigate('lesson')} />
+
+      {/* Phase 5 Unified 7-Domain Skill Radar & Recommendations */}
+      <SkillRadarWidget
+        radar={skillRadar}
+        recommendations={recommendations}
+        onNavigate={onNavigate}
+      />
 
       {/* Phase 4 Real-Data Telemetry Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

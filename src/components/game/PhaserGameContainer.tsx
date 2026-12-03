@@ -77,7 +77,7 @@ export const PhaserGameContainer: React.FC<PhaserGameContainerProps> = ({
   const prefix = isWhitePawn ? 'w' : 'b';
 
   return (
-    <div className={`relative flex items-center justify-center p-2 rounded-xl bg-atlas-card/60 border border-atlas-border/80 shadow-2xl backdrop-blur-sm ${className}`}>
+    <div data-testid="game-chessboard" className={`relative flex items-center justify-center p-2 rounded-xl bg-atlas-card/60 border border-atlas-border/80 shadow-2xl backdrop-blur-sm ${className}`}>
       <div 
         ref={containerRef} 
         className="w-[620px] h-[620px] max-w-full max-h-[75vh] aspect-square overflow-hidden rounded-lg shadow-inner"

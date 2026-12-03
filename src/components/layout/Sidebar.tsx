@@ -11,6 +11,7 @@ import {
   Bot,
   Layers,
   Activity,
+  Settings,
 } from 'lucide-react';
 
 export type ActiveTab =
@@ -25,6 +26,7 @@ export type ActiveTab =
   | 'grandmaster'
   | 'repertoire'
   | 'lesson'
+  | 'settings'
   | 'world';
 
 interface SidebarProps {
@@ -45,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
     { id: 'openings', label: 'Opening Kingdom', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'tactics', label: 'Tactical Arena', icon: <Swords className="w-4 h-4" /> },
     { id: 'lesson', label: 'Italian Game Lesson', icon: <Sparkles className="w-4 h-4 text-atlas-gold" /> },
+    { id: 'settings', label: 'Profile & Settings', icon: <Settings className="w-4 h-4 text-gray-300" /> },
   ];
 
   return (
@@ -59,6 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             return (
               <button
                 key={item.id}
+                data-testid={`nav-${item.id}`}
                 onClick={() => onSelectTab(item.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition ${
                   isActive
@@ -89,7 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             <span>The Chess Atlas</span>
           </div>
           <p className="text-[11px] text-gray-400 leading-relaxed">
-            Phase 4 Complete. On-demand Phaser 3 + Chess.js + Stockfish 19 Lite WASM.
+            Phase 5 Offline PWA. Phaser 3 + Chess.js + Stockfish 19 Lite WASM.
           </p>
         </div>
       </div>

@@ -107,3 +107,24 @@ Modular layered design inside `src/services/repertoire/`:
 ### D. Application Performance & Code Splitting
 - All 10 heavy learning realms in `src/App.tsx` load lazily via `React.lazy` and `Suspense`, keeping the initial `DashboardView` shell independent of realm catalogs and board runtime.
 - `PhaserGameContainer.tsx` dynamically imports both `phaser` and `src/game/config.ts` on mount with async cancellation guards (`cancelled` ref) to prevent duplicate `Phaser.Game` instances across fast route switches.
+
+---
+
+## 8. Phase 5 Ecosystem Architecture (Skill Radar, Cloud Sync, PWA & E2E)
+
+### A. Unified Player Skill Intelligence (`src/services/skills/`)
+- **`SkillMetricsService.ts`**: Computes explainable 0–100 educational mastery across all 7 domains (`Openings`, `Tactics`, `Endgames`, `Strategy`, `Checkmates`, `Sparring`, `Game Analysis`) directly from `AcademyProgressService`, `EndgameProgressService`, `StrategyProgressService`, `CheckmateProgressService`, `RepertoireService`, `SparringService`, and `GameRepository`. Applies sample stabilization (`confidence`: `insufficient` | `low` | `moderate` | `high`) so single lucky solves never report high confidence.
+- **`RecommendationService.ts`**: Derives prioritized, data-backed training recommendations directly from recurring game-analysis `MistakeConcept` tags, overdue spaced-repetition lines, struggling endgame lessons, and evidenced weak domains.
+
+### B. Optional Local-First Cloud Synchronisation (`src/services/cloud/`)
+- **`SupabaseClient.ts` & `AuthService.ts`**: Dynamically imports `@supabase/supabase-js` strictly when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` exist; disables auth cleanly in local-only mode without bundling keys or breaking local persistence.
+- **`SyncQueue.ts` & `CloudSyncService.ts`**: Enqueues mutations idempotently (`${entityType}:${entityId}`) in `localStorage` (`chess_atlas_sync_queue_v1`) strictly after explicit user opt-in (`cloudSyncOptIn`), syncing upon manual trigger or browser `online` restoration.
+- **`SyncConflictResolver.ts`**: Detects concurrent local and remote modifications beyond `lastSyncedAt` and preserves both versions (`keep-local` | `keep-remote` | `keep-both`) via user decision.
+- **SQL & RLS (`supabase/migrations/20261204_phase5_cloud_sync.sql`)**: Defines `profiles`, `user_settings`, `games`, `game_analyses`, `repertoires`, `repertoire_lines`, `learning_progress`, and `achievements` protected by `auth.uid() = user_id` Row-Level Security policies.
+
+### C. Progressive Web App & Separated Caching (`public/sw.js`, `src/services/pwa/PwaService.ts`)
+- **Three-Tier Cache Separation**: `chess-atlas-shell-v1` (HTML entry & manifest/icons), `chess-atlas-content-v1` (route JS/CSS learning chunks via `/offline-assets.json`), and `chess-atlas-engine-v1` (opt-in/on-demand Stockfish 19 WASM binary). Auth/Supabase API traffic bypasses the cache.
+- **Safe Update Lifecycle**: Initial installs activate cleanly; later updates wait for explicit user install and block automatic reload while an active sparring match or batch game analysis is running.
+
+### D. Browser E2E Strategy (`playwright.config.ts`, `e2e/*.spec.ts`)
+- Runs Chromium against the production `npm run preview` server on `127.0.0.1:4173`, verifying real Stockfish 19 JS/WASM network requests and UCI handshakes, real AI Sparring as White and Black, PGN game review + evaluation graph, canvas click/drag/capture/illegal snap-back/flip, lazy Phaser single-canvas cleanup, and real offline Service Worker mode.

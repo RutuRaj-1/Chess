@@ -5,6 +5,7 @@ import { sessionManager } from '../../services/ChessController';
 import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { audioManager } from '../../services/AudioManager';
+import { academyProgressService } from '../../services/AcademyProgressService';
 import { 
   Swords, 
   Lightbulb, 
@@ -28,6 +29,7 @@ export const TacticsView: React.FC<TacticsViewProps> = () => {
   const [puzzleIndex, setPuzzleIndex] = useState<number>(0);
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [hintLevel, setHintLevel] = useState<number>(0); // 0 = none, 1 = motif, 2 = target, 3 = move
+  const [madeWrongMove, setMadeWrongMove] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [isSolved, setIsSolved] = useState<boolean>(false);
   const isBotThinkingRef = useRef<boolean>(false);
@@ -48,6 +50,7 @@ export const TacticsView: React.FC<TacticsViewProps> = () => {
     setPuzzleIndex(idx);
     setStepIndex(0);
     setHintLevel(0);
+    setMadeWrongMove(false);
     setIsSolved(false);
     setFeedback({ type: 'info', text: `${p.turn === 'w' ? 'White' : 'Black'} to move and win.` });
 
@@ -97,6 +100,7 @@ export const TacticsView: React.FC<TacticsViewProps> = () => {
         }
       } else {
         // Legal move, but incorrect solution
+        setMadeWrongMove(true);
         audioManager.play('failure');
         setFeedback({
           type: 'error',
@@ -113,6 +117,15 @@ export const TacticsView: React.FC<TacticsViewProps> = () => {
     setIsSolved(true);
     audioManager.play('success');
     setFeedback({ type: 'success', text: 'Puzzle Solved! Masterful tactical calculation.' });
+    academyProgressService.recordTacticsOutcome({
+      puzzleId: puzzle.id,
+      motif: puzzle.motif,
+      difficulty: puzzle.difficulty,
+      solved: true,
+      firstTryClean: !madeWrongMove && hintLevel === 0,
+      hintsUsed: hintLevel,
+      attempts: 1,
+    });
   };
 
   const handleRevealSolution = () => {

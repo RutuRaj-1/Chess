@@ -34,7 +34,13 @@
 
 ---
 
-## Phase 5: Cloud Persistence, Profiles & Offline PWA
-- [ ] Optional cloud backend synchronization behind `IRepertoireRepository` and progression services.
-- [ ] Player skill radar analytics across Openings, Tactics, Endgames, Strategy, and Sparring.
-- [ ] Custom SVG piece themes, board materials, and offline Service Worker PWA packaging.
+## Phase 5: Reliability, Player Skill Intelligence, Cloud Sync & Offline PWA (Completed)
+- [x] **Module A — Live Browser E2E Suite (Playwright)**: Dedicated Chromium E2E test suite verifying startup without eager Phaser, single-canvas lifecycle, real Stockfish 19 WASM HTTP 200 & UCI search, AI Sparring as White/Black + Undo/Restart, Game Analysis Lab PGN review & cancellation, Phaser click/drag/capture/illegal snap-back/flip, all realm transitions, and offline PWA mode.
+- [x] **Module B — Unified Player Skill Radar**: 7-domain mastery index (`Openings`, `Tactics`, `Endgames`, `Strategy`, `Checkmates`, `Sparring`, `Game Analysis`) with sample confidence levels, trend delta, explainable recommendations, and `AcademyProgressService` tracking.
+- [x] **Module C — Optional Cloud Synchronisation**: Opt-in local-first sync queue, Supabase Auth/Client adapter (`VITE_SUPABASE_*`), SQL migrations + strict `auth.uid()` RLS policies across 8 tables, and non-destructive `SyncConflictResolver`.
+- [x] **Module D — Offline PWA**: `manifest.webmanifest`, `sw.js` 3-tier cache architecture, streaming opt-in Stockfish WASM offline download, active-game-safe update deferral, and Profile & Settings / Data Control view.
+
+### Deferred Future Enhancements (Phase 6 Candidates)
+- Multi-device automated background delta subscriptions via Supabase Realtime when signed in.
+- Exportable PDF / printable study workbooks and custom SVG board/piece cosmetic packs.
+- Adaptive daily training streaks synchronized across verified devices.

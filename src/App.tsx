@@ -48,6 +48,11 @@ const GrandmasterArchivesView = lazy(() =>
     default: m.GrandmasterArchivesView,
   }))
 );
+const ProfileSettingsView = lazy(() =>
+  import('./components/settings/ProfileSettingsView').then((m) => ({
+    default: m.ProfileSettingsView,
+  }))
+);
 
 const ModuleLoadingFallback: React.FC = () => (
   <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-atlas-gold">
@@ -117,6 +122,7 @@ export function App() {
         {activeTab === 'tactics' && (
           <TacticsView onNavigateToBoard={() => handleSelectTab('lesson')} />
         )}
+        {activeTab === 'settings' && <ProfileSettingsView />}
       </Suspense>
     </AppLayout>
   );

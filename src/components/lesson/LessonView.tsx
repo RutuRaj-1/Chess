@@ -5,6 +5,7 @@ import { MoveHistoryList } from './MoveHistoryList';
 import { BoardControls } from './BoardControls';
 import { ITALIAN_GAME_LESSON } from '../../content/lessons/italianGameLesson';
 import { sessionManager } from '../../services/ChessController';
+import { academyProgressService } from '../../services/AcademyProgressService';
 import { useChessState } from '../../hooks/useChessState';
 import { Award, Sparkles, BookOpen, CheckCircle2 } from 'lucide-react';
 
@@ -56,6 +57,7 @@ export const LessonView: React.FC = () => {
                 setFeedback(null);
               } else {
                 setIsCompleted(true);
+                academyProgressService.recordOpeningStudy('italian-game', 'lesson:italian-game', lesson.title, true);
               }
             }
           }, 700);
@@ -66,6 +68,7 @@ export const LessonView: React.FC = () => {
             setStepIndex((prev) => prev + 1);
           } else {
             setIsCompleted(true);
+            academyProgressService.recordOpeningStudy('italian-game', 'lesson:italian-game', lesson.title, true);
           }
         }
       } else {
