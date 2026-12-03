@@ -3,73 +3,65 @@
 ## 1. Quality Standards & Guiding Philosophy
 
 All educational chess content within **The Chess Atlas** must be:
-- **Structurally Accurate**: All move sequences must be 100% legal under international FIDE rules and validated programmatically via `chess.js`.
-- **Strategically Illuminating**: Explanations must answer *why* a move was played, its concrete threats, prospective plans, and common inaccuracies.
-- **Concept-Oriented**: Connect moves to enduring strategic motifs (piece harmony, outposts, pawn levers, king safety, open files).
-- **Multi-Layered Guidance**: Tactical puzzles must provide progressive hint scaffolding before revealing answers.
+- **Structurally Accurate**: All starting FENs, move sequences, variations, and opponent replies must be 100% legal under FIDE rules and verified programmatically via `chess.js` in automated tests.
+- **Engine-Verified**: Objective claims in tactical and endgame exercises must be checked against Stockfish 19 Lite WASM (`depth >= 12`).
+- **Strategically Illuminating**: Explanations must clarify *why* a move works, its key squares, and what pitfalls it avoids.
+- **Multi-Layered Guidance**: Both tactical drills and endgame lessons must offer progressive hint scaffolding before full reveal.
 
 ---
 
-## 2. Content Schemas (Phase 2 Specifications)
+## 2. Content Schemas (Phase 3 Specifications)
 
 ### A. Opening Variation Schema
-```typescript
-export interface MoveAnnotation {
-  moveSan: string;              // e.g. "a6"
-  moveUci?: string;             // e.g. "a7a6"
-  fenAfter: string;             // Legal FEN after the move
-  title?: string;               // e.g. "5...a6 The Flexible Najdorf Shield"
-  explanation: string;          // Deep narrative explaining the purpose
-  threats?: string;             // Immediate tactical threats
-  plans?: string;               // Strategic follow-up plans
-  commonMistakes?: string;      // Traps and inaccuracies to avoid
-}
-
-export interface OpeningVariation {
-  id: string;                   // Unique kebab-case ID (e.g. 'sicilian-najdorf')
-  name: string;                 // Official variation name
-  eco: string;                  // Official ECO code (e.g. 'B90')
-  moves: string[];              // Sequential SAN moves from starting FEN
-  fen: string;                  // Resulting position FEN
-  description: string;          // Summary of the variation
-  parentVariationId?: string;   // Reference to parent branch
-  annotations?: Record<number, MoveAnnotation>; // Move index -> annotation
-  tacticalIdeas?: string[];     // Key tactical motifs
-  difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
-}
-```
+- `OpeningVariation` (`src/types/chess.ts`): Unique ID, name, ECO code, legal SAN `moves`, resulting `fen`, `description`, `annotations` (`MoveAnnotation` keyed by ply), and `difficulty`.
 
 ### B. Tactical Puzzle Schema
-```typescript
-export interface PuzzleStep {
-  playerMove: string;           // Expected player SAN (e.g. "Bxf7+")
-  opponentResponse?: string;    // Programmed opponent reply SAN (e.g. "Kxf7")
-  explanation: string;          // Step explanation
-}
+- `TacticalPuzzle` (`src/types/chess.ts`): Motif, legal starting `fen`, `turn`, multi-move `PuzzleStep[]` solution with `opponentResponse`, 3-tier hints, `source`, and `verificationStatus`.
 
-export interface TacticalPuzzle {
-  id: string;                   // Unique ID (e.g. 'puzzle-fork-1')
-  title: string;                // Instructive title (e.g. 'The Royal Knight Fork')
-  motif: 'Fork' | 'Pin' | 'Skewer' | 'Discovered Attack' | 'Back-Rank Tactic' | 'Deflection' | 'Double Attack';
-  fen: string;                  // Starting puzzle position
-  turn: 'w' | 'b';              // Side to move and solve
-  solution: PuzzleStep[];       // Multi-move solution sequence
-  hint1: string;                // Layer 1: Motif clue
-  hint2: string;                // Layer 2: Vulnerable piece or target square clue
-  hint3: string;                // Layer 3: Candidate move clue
-  explanation: string;          // Complete combination retrospective
-  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
-  source: string;               // Historical or master archive source
-  verificationStatus: 'verified' | 'draft';
+### C. Endgame Lesson Schema (Phase 3 Module C)
+Defined in `src/types/endgame.ts`:
+```typescript
+export interface EndgameLesson {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: 'King & Pawn' | 'Rook Endgames' | 'Checkmate Training';
+  technique: string;
+  objective: 'promote-pawn' | 'deliver-checkmate' | 'reach-key-square' | 'hold-draw' | 'build-bridge' | 'opposition';
+  objectiveDescription: string;
+  requiredTechnique: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Master';
+  initialFen: string;
+  playerColor: 'white' | 'black';
+  goalKeySquares?: Square[];
+  rootNodeId: string;
+  nodes: Record<string, EndgameLessonNode>;
+  successMessage: string;
+  conceptExplanation: string;
+  verificationStatus: 'verified' | 'provisional';
+  sources: string[];
 }
 ```
+- **Multiple Acceptable Solutions**: Each `EndgameLessonNode` defines `acceptableMoves: EndgameMoveBranch[]`. Branches specify `isIdeal`, move-specific `explanation`, branch-specific `opponentResponse`, and `nextNodeId` or `completesLesson` so alternate winning continuations never desync the board position.
+- **5-Level Hints**: Every node specifies `level1StrategicObjective`, `level2ImportantSquares`, `level3PieceAndPlan`, `level4CandidateMove`, and `level5FullContinuation`.
+
+### D. Personal Repertoire & PGN Rules (Phase 3 Module D)
+Defined in `src/types/repertoire.ts` & enforced by `RepertoireSchema.ts`:
+- `RepertoireEntry`: `id`, `title`, `color` (`'w' | 'b'`), `openingFamily`, validated `startingFen`, `lines: RepertoireLine[]`, timestamps.
+- `RepertoireLine`: `name`, validated `moves`, `branches: RepertoireBranch[]` (with `branchAtPly` & validated continuation), `moveAnnotations`, `personalNotes`, `tags`, `isPreferred`, `finalFen`.
+- **PGN Import Rules**: Multi-game PGN imports parse `[Tag "Value"]` headers, `{...}` brace comments into `moveAnnotations` / `personalNotes`, and `(...)` Recursive Annotation Variations into `branches`, rejecting any game with illegal SAN moves or malformed FEN.
+- **JSON Import Rules**: Strict validation via `RepertoireSchema.validateStoragePayload()` or `validateRepertoire()`. Arbitrary JSON failing schema or move legality checks is rejected before touching `localStorage`.
+
+### E. Visual Board Strategic Annotation Schema (Phase 3 Module E)
+Defined in `src/types/overlays.ts`:
+- `StrategicAnnotationKind`: `'weak_square' | 'strong_square' | 'outpost' | 'open_file' | 'pawn_break' | 'king_danger' | 'tactical_target' | 'defensive_resource'`.
+- `StrategicAnnotation`: `{ square, kind, label?, description?, side? }` stored alongside educational content rather than relying solely on engine arrows as explanations.
 
 ---
 
 ## 3. Verification Protocol
 
-All content must pass automated unit testing (`npm test`):
-1. **Move Legality**: Every move in `mainline`, `variation.moves`, and `puzzle.solution` must be parsed by `Chess()` without errors.
-2. **FEN Alignment**: The computed final FEN of any variation must match the stored `variation.fen`.
-3. **Turn Consistency**: The active color in the starting FEN must match `puzzle.turn`.
-4. **Opponent Continuations**: Multi-step puzzles must have verified legal opponent responses for every intermediate ply.
+All authored content and parsers must pass `npm test`:
+1. **Move & Branch Legality**: Every opening variation, tactical step, and endgame node branch executes cleanly in `Chess(node.fen)` with exact `nextNodeId` FEN parity.
+2. **Objective Completion Checks**: Checkmate lessons reach `chess.isCheckmate()`, promotion lessons execute legal promotion moves, and position goals are explicitly validated.
+3. **Hostile Input Rejection**: PGN and JSON importers safely reject illegal moves (`Ke9#`) and malformed schemas without mutating stored data.

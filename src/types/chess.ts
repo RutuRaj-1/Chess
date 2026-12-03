@@ -22,6 +22,8 @@ export interface ChessGameState {
   isCheck: boolean;
   isCheckmate: boolean;
   isStalemate: boolean;
+  isThreefoldRepetition?: boolean;
+  isInsufficientMaterial?: boolean;
   isDraw: boolean;
   isGameOver: boolean;
   moveHistory: MoveRecord[];
@@ -35,6 +37,8 @@ export interface ChessGameState {
   fullMoves: number;
   orientation?: BoardOrientation;
   pendingPromotion?: { from: Square; to: Square } | null;
+  interactiveColor?: Color | null;
+  interactionLocked?: boolean;
 }
 
 export interface MoveAnnotation {
@@ -129,6 +133,33 @@ export interface TacticalPuzzle {
 // Engine Analysis Types
 export type EngineStatus = 'unloaded' | 'loading' | 'ready' | 'analyzing' | 'error';
 
+export interface CandidateLine {
+  multipv: number;
+  depth: number;
+  scoreCp?: number;
+  scoreMate?: number;
+  winProbability?: number;
+  moveUci: string;
+  moveSan?: string;
+  pvUci: string[];
+  pvSan: string[];
+}
+
+export interface EngineMetadata {
+  name: string;
+  version: string;
+  build: string;
+  license: string;
+  sourceUrl: string;
+  workerPath: string;
+  nnueNetwork: string;
+  supportsLimitStrength: boolean;
+  supportsMultiPv: boolean;
+  eloRange: { min: number; max: number } | null;
+  skillLevelRange: { min: number; max: number } | null;
+  discoveredOptions: string[];
+}
+
 export interface EngineAnalysis {
   depth: number;
   seldepth?: number;
@@ -139,6 +170,7 @@ export interface EngineAnalysis {
   bestMoveSan?: string;
   pvUci: string[];
   pvSan: string[];
+  candidateLines?: CandidateLine[];
   nodes?: number;
   nps?: number;
   timeMs?: number;

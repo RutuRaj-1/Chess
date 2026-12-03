@@ -2,15 +2,20 @@ import Phaser from 'phaser';
 import { sessionManager, ChessController } from '../../services/ChessController';
 import { ChessGameState, BoardOrientation } from '../../types/chess';
 import { Square } from 'chess.js';
+import { BoardOverlayManager } from '../overlays/BoardOverlayManager';
+import { boardOverlayService } from '../../services/BoardOverlayService';
 
 export class ChessboardScene extends Phaser.Scene {
   private boardContainer!: Phaser.GameObjects.Container;
+  private borderGfx!: Phaser.GameObjects.Graphics;
   private squareGraphics!: Phaser.GameObjects.Graphics;
   private highlightGraphics!: Phaser.GameObjects.Graphics;
+  private overlayManager!: BoardOverlayManager;
   private coordTexts: Phaser.GameObjects.Text[] = [];
   private pieceSprites: Map<string, Phaser.GameObjects.Sprite> = new Map();
   private unsubscribeSession?: () => void;
   private unsubscribeController?: () => void;
+  private unsubscribeOverlays?: () => void;
   private activeController!: ChessController;
   private squareSize: number = 70;
   private boardOffset: { x: number; y: number } = { x: 30, y: 30 };
@@ -18,6 +23,7 @@ export class ChessboardScene extends Phaser.Scene {
   private isDraggingPiece: boolean = false;
   private draggedSquare: Square | null = null;
   private draggedSpriteOrigin: { x: number; y: number } | null = null;
+  private lastAnimatedFen: string | null = null;
 
   constructor() {
     super({ key: 'ChessboardScene' });
@@ -37,31 +43,24 @@ export class ChessboardScene extends Phaser.Scene {
     this.boardContainer = this.add.container(this.boardOffset.x, this.boardOffset.y);
 
     // Board wood/stone background & border
-    const borderGfx = this.add.graphics();
-    borderGfx.lineStyle(2, 0x3d4860, 0.8);
-    borderGfx.strokeRoundedRect(
-      this.boardOffset.x - 4,
-      this.boardOffset.y - 4,
-      this.squareSize * 8 + 8,
-      this.squareSize * 8 + 8,
-      6
-    );
-    borderGfx.lineStyle(1, 0xe2b857, 0.4);
-    borderGfx.strokeRoundedRect(
-      this.boardOffset.x - 8,
-      this.boardOffset.y - 8,
-      this.squareSize * 8 + 16,
-      this.squareSize * 8 + 16,
-      8
-    );
+    this.borderGfx = this.add.graphics();
+    this.drawBoardBorder();
 
     // Graphics layers
     this.squareGraphics = this.add.graphics();
     this.highlightGraphics = this.add.graphics();
     this.boardContainer.add([this.squareGraphics, this.highlightGraphics]);
 
+    // Visual Board Intelligence overlay manager
+    this.overlayManager = new BoardOverlayManager(this, this.squareSize, this.boardOffset);
+
     this.drawBoardSquares();
     this.drawCoordinates('white');
+
+    // Subscribe to Overlay Service
+    this.unsubscribeOverlays = boardOverlayService.subscribe((snapshot) => {
+      this.overlayManager.applySnapshot(snapshot);
+    });
 
     // Subscribe to Active Chess Session dynamically
     this.unsubscribeSession = sessionManager.subscribeActive((controller) => {
@@ -74,6 +73,9 @@ export class ChessboardScene extends Phaser.Scene {
         this.renderGameState(state);
       });
     });
+
+    this.events.once('shutdown', this.shutdown, this);
+    this.events.once('destroy', this.shutdown, this);
 
     // Pointer event for click-to-move fallback
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
@@ -104,6 +106,27 @@ export class ChessboardScene extends Phaser.Scene {
 
   private isFlipped(): boolean {
     return this.currentState?.orientation === 'black';
+  }
+
+  private drawBoardBorder() {
+    if (!this.borderGfx) return;
+    this.borderGfx.clear();
+    this.borderGfx.lineStyle(2, 0x3d4860, 0.8);
+    this.borderGfx.strokeRoundedRect(
+      this.boardOffset.x - 4,
+      this.boardOffset.y - 4,
+      this.squareSize * 8 + 8,
+      this.squareSize * 8 + 8,
+      6
+    );
+    this.borderGfx.lineStyle(1, 0xe2b857, 0.4);
+    this.borderGfx.strokeRoundedRect(
+      this.boardOffset.x - 8,
+      this.boardOffset.y - 8,
+      this.squareSize * 8 + 16,
+      this.squareSize * 8 + 16,
+      8
+    );
   }
 
   private drawBoardSquares() {
@@ -217,7 +240,7 @@ export class ChessboardScene extends Phaser.Scene {
     if (!square || !this.activeController) return;
 
     const piece = this.activeController.getPieceAt(square);
-    if (!piece || piece.color !== this.currentState?.turn) return;
+    if (!piece || !this.activeController.canInteractWithPiece(piece.color)) return;
 
     this.isDraggingPiece = true;
     this.draggedSquare = square;
@@ -259,6 +282,11 @@ export class ChessboardScene extends Phaser.Scene {
   private renderGameState(state: ChessGameState) {
     this.highlightGraphics.clear();
     this.drawCoordinates(state.orientation || 'white');
+
+    if (this.overlayManager) {
+      this.overlayManager.setLayout(this.squareSize, this.boardOffset, state.orientation === 'black');
+    }
+    boardOverlayService.setPositionContext(state.fen, state.lastMove);
 
     // 1. Draw last move highlight
     if (state.lastMove) {
@@ -328,6 +356,26 @@ export class ChessboardScene extends Phaser.Scene {
     if (!this.activeController) return;
     const board = this.activeController.getBoard();
     const activeSquares = new Set<string>();
+    const shouldAnimateLastMove =
+      state.lastMove !== null &&
+      this.lastAnimatedFen !== state.fen &&
+      !this.isDraggingPiece;
+
+    // Transfer moved sprite from `from` to `to` so Phaser can tween it smoothly
+    let animatedToSquare: string | null = null;
+    if (shouldAnimateLastMove && state.lastMove) {
+      const movingSprite = this.pieceSprites.get(state.lastMove.from);
+      if (movingSprite) {
+        const capturedSprite = this.pieceSprites.get(state.lastMove.to);
+        if (capturedSprite && capturedSprite !== movingSprite) {
+          capturedSprite.destroy();
+        }
+        this.pieceSprites.delete(state.lastMove.from);
+        this.pieceSprites.set(state.lastMove.to, movingSprite);
+        animatedToSquare = state.lastMove.to;
+      }
+    }
+    this.lastAnimatedFen = state.fen;
 
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
@@ -357,7 +405,21 @@ export class ChessboardScene extends Phaser.Scene {
               sprite.setTexture(textureKey);
             }
             if (!this.isDraggingPiece || this.draggedSquare !== squareName) {
-              sprite.setPosition(posX, posY);
+              if (animatedToSquare === squareName) {
+                this.tweens.killTweensOf(sprite);
+                sprite.setDepth(25);
+                this.tweens.add({
+                  targets: sprite,
+                  x: posX,
+                  y: posY,
+                  duration: 140,
+                  ease: 'Cubic.easeOut',
+                  onComplete: () => sprite?.setDepth(10),
+                });
+              } else {
+                this.tweens.killTweensOf(sprite);
+                sprite.setPosition(posX, posY);
+              }
             }
             sprite.setData('square', squareName);
             sprite.setDisplaySize(this.squareSize * 0.85, this.squareSize * 0.85);
@@ -369,6 +431,7 @@ export class ChessboardScene extends Phaser.Scene {
     // Remove sprites from squares that are now empty
     for (const [sq, sprite] of this.pieceSprites.entries()) {
       if (!activeSquares.has(sq)) {
+        this.tweens.killTweensOf(sprite);
         sprite.destroy();
         this.pieceSprites.delete(sq);
       }
@@ -385,15 +448,28 @@ export class ChessboardScene extends Phaser.Scene {
     };
 
     this.boardContainer.setPosition(this.boardOffset.x, this.boardOffset.y);
+    this.drawBoardBorder();
     this.drawBoardSquares();
+    if (this.overlayManager) {
+      this.overlayManager.setLayout(this.squareSize, this.boardOffset, this.isFlipped());
+    }
     if (this.currentState) {
       this.renderGameState(this.currentState);
+    } else {
+      this.drawCoordinates('white');
     }
   }
 
   shutdown() {
     if (this.unsubscribeSession) this.unsubscribeSession();
     if (this.unsubscribeController) this.unsubscribeController();
+    if (this.unsubscribeOverlays) this.unsubscribeOverlays();
+    this.unsubscribeSession = undefined;
+    this.unsubscribeController = undefined;
+    this.unsubscribeOverlays = undefined;
+    if (this.overlayManager) {
+      this.overlayManager.destroy();
+    }
     this.scale.off('resize', this.handleResize, this);
   }
 

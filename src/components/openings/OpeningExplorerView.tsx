@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { VERIFIED_OPENINGS } from '../../content/openings';
 import { OpeningEntry, OpeningVariation, MoveAnnotation } from '../../types/chess';
+import { Chess } from 'chess.js';
 import { sessionManager } from '../../services/ChessController';
+import { boardOverlayService } from '../../services/BoardOverlayService';
 import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { EngineAnalysisPanel } from '../engine/EngineAnalysisPanel';
@@ -88,6 +90,27 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
 
   const activeMoves = activeVariation ? activeVariation.moves : selectedOpening.mainline;
   const currentSan = currentMoveIdx >= 0 && currentMoveIdx < activeMoves.length ? activeMoves[currentMoveIdx] : null;
+
+  // Sync selected variation arrow to Visual Board Intelligence
+  useEffect(() => {
+    const activeMoves = activeVariation ? activeVariation.moves : selectedOpening.mainline;
+    const nextMoveSan = activeMoves[currentMoveIdx + 1];
+    if (!nextMoveSan) {
+      boardOverlayService.setVariationArrow(null, null);
+      return;
+    }
+    try {
+      const c = new Chess(gameState.fen);
+      const m = c.move(nextMoveSan);
+      if (m) {
+        boardOverlayService.setVariationArrow(m.from, m.to, m.san);
+      } else {
+        boardOverlayService.setVariationArrow(null, null);
+      }
+    } catch {
+      boardOverlayService.setVariationArrow(null, null);
+    }
+  }, [gameState.fen, activeVariation, selectedOpening, currentMoveIdx]);
 
   // Retrieve curated annotation for current move
   let currentAnnotation: MoveAnnotation | undefined;

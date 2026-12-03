@@ -1,14 +1,20 @@
 import React, { useState } from 'react';
 import { useEngineAnalysis } from '../../hooks/useEngineAnalysis';
-import { Cpu, Play, Square as SquareIcon, Gauge, Sparkles, AlertCircle } from 'lucide-react';
+import { BoardOverlayControls } from './BoardOverlayControls';
+import { Cpu, Play, Square as SquareIcon, Gauge, Sparkles, GitBranch } from 'lucide-react';
 
 interface EngineAnalysisPanelProps {
   currentFen: string;
   className?: string;
+  showOverlayControls?: boolean;
 }
 
-export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ currentFen, className = '' }) => {
-  const { status, analysis, analyze, stop, targetDepth } = useEngineAnalysis();
+export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({
+  currentFen,
+  className = '',
+  showOverlayControls = true,
+}) => {
+  const { status, analysis, analyze, stop, targetDepth, metadata } = useEngineAnalysis(true);
   const [selectedDepth, setSelectedDepth] = useState<number>(targetDepth || 12);
 
   const isAnalyzing = status === 'analyzing';
@@ -17,23 +23,24 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
     if (isAnalyzing) {
       stop();
     } else {
-      analyze(currentFen, selectedDepth);
+      analyze(currentFen, selectedDepth, 3);
     }
   };
 
-  // Compute evaluation display string
-  let evalScoreStr = '0.0';
-  if (analysis) {
-    if (analysis.scoreMate !== undefined) {
-      evalScoreStr = `M${Math.abs(analysis.scoreMate)} ${analysis.scoreMate > 0 ? '(White)' : '(Black)'}`;
-    } else if (analysis.scoreCp !== undefined) {
-      const pawns = (analysis.scoreCp / 100).toFixed(1);
-      evalScoreStr = analysis.scoreCp > 0 ? `+${pawns}` : `${pawns}`;
+  const formatEval = (scoreCp?: number, scoreMate?: number): string => {
+    if (scoreMate !== undefined) {
+      return `M${Math.abs(scoreMate)} ${scoreMate > 0 ? '(W)' : '(B)'}`;
     }
-  }
+    if (scoreCp !== undefined) {
+      const pawns = (scoreCp / 100).toFixed(1);
+      return scoreCp > 0 ? `+${pawns}` : `${pawns}`;
+    }
+    return '0.0';
+  };
 
-  // Bar percentage: 50% = equal, 100% = White winning, 0% = Black winning
+  const evalScoreStr = analysis ? formatEval(analysis.scoreCp, analysis.scoreMate) : '0.0';
   const whiteBarPercent = analysis?.winProbability !== undefined ? analysis.winProbability : 50;
+  const candidateLines = analysis?.candidateLines ?? [];
 
   return (
     <div className={`rounded-xl bg-atlas-card border border-atlas-border p-4 space-y-4 shadow-xl ${className}`}>
@@ -45,7 +52,7 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
           </div>
           <div>
             <div className="font-serif text-sm font-bold text-atlas-ivory flex items-center gap-2">
-              <span>Stockfish Engine</span>
+              <span>{metadata?.name || 'Stockfish 19 Lite'}</span>
               <span
                 className={`text-[9px] font-mono px-2 py-0.2 rounded-full uppercase ${
                   status === 'analyzing'
@@ -60,7 +67,9 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
                 {status}
               </span>
             </div>
-            <span className="text-[10px] text-gray-400 font-mono">UCI WebAssembly • Depth {selectedDepth}</span>
+            <span className="text-[10px] text-gray-400 font-mono">
+              SF {metadata?.version || '19.0.1'} • WASM Single • Depth {selectedDepth}
+            </span>
           </div>
         </div>
 
@@ -71,7 +80,7 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
             onChange={(e) => {
               const d = parseInt(e.target.value, 10);
               setSelectedDepth(d);
-              if (isAnalyzing) analyze(currentFen, d);
+              if (isAnalyzing) analyze(currentFen, d, 3);
             }}
             className="px-2 py-1 bg-atlas-panel border border-atlas-border rounded text-[11px] font-mono text-gray-300 focus:outline-none focus:border-atlas-gold"
           >
@@ -139,27 +148,48 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
         <div className="p-2.5 rounded-lg bg-atlas-panel border border-atlas-border/80">
           <div className="text-[10px] text-gray-400 font-mono uppercase">Search Depth</div>
           <div className="font-mono font-bold text-atlas-gold text-sm mt-0.5">
-            {analysis?.depth ? `${analysis.depth} ply` : (isAnalyzing ? 'Starting...' : 'Idle')}
+            {analysis?.depth ? `${analysis.depth} ply` : isAnalyzing ? 'Starting...' : 'Idle'}
           </div>
         </div>
       </div>
 
-      {/* Principal Variation (Candidate Line) */}
-      <div className="p-3 rounded-lg bg-atlas-panel/60 border border-atlas-border space-y-1.5">
+      {/* Principal Variation (Candidate Lines) */}
+      <div className="p-3 rounded-lg bg-atlas-panel/60 border border-atlas-border space-y-2">
         <div className="text-[10px] font-mono uppercase tracking-wider text-atlas-goldDim flex items-center gap-1.5">
           <Sparkles className="w-3 h-3 text-atlas-gold" />
-          <span>Principal Variation (PV)</span>
+          <span>Principal Variation & Candidate Moves</span>
         </div>
         {analysis?.pvSan && analysis.pvSan.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 font-mono text-xs">
-            {analysis.pvSan.slice(0, 10).map((san, idx) => (
-              <span
-                key={idx}
-                className="px-2 py-0.5 rounded bg-atlas-bg border border-atlas-border/80 text-gray-200"
-              >
-                {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}{san}
-              </span>
-            ))}
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5 font-mono text-xs">
+              {analysis.pvSan.slice(0, 10).map((san, idx) => (
+                <span
+                  key={idx}
+                  className="px-2 py-0.5 rounded bg-atlas-bg border border-atlas-border/80 text-gray-200"
+                >
+                  {idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ` : ''}{san}
+                </span>
+              ))}
+            </div>
+
+            {candidateLines.length > 1 && (
+              <div className="pt-2 border-t border-atlas-border/50 space-y-1">
+                {candidateLines.slice(0, 3).map((line) => (
+                  <div key={line.multipv} className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="flex items-center gap-1.5 truncate text-gray-300">
+                      <GitBranch className="w-3 h-3 text-indigo-400 shrink-0" />
+                      <span className={line.multipv === 1 ? 'text-teal-300 font-bold' : 'text-indigo-300'}>
+                        #{line.multipv} {line.moveSan || line.moveUci}
+                      </span>
+                      <span className="text-gray-500 truncate">{line.pvSan.slice(1, 5).join(' ')}</span>
+                    </span>
+                    <span className="text-gray-400 ml-2 shrink-0">
+                      {formatEval(line.scoreCp, line.scoreMate)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-xs text-gray-500 italic">
@@ -167,6 +197,8 @@ export const EngineAnalysisPanel: React.FC<EngineAnalysisPanelProps> = ({ curren
           </div>
         )}
       </div>
+
+      {showOverlayControls && <BoardOverlayControls compact />}
     </div>
   );
 };

@@ -1,100 +1,57 @@
 # The Chess Atlas ♟️🏛️
 
-> An expandable, visual, gamified chess academy and interactive universe.
-
-The Chess Atlas combines **React 18**, **Phaser 3**, **Chess.js**, **Stockfish**, and **Tailwind CSS** into a dark, cinematic chess-learning platform designed to teach chess from novice foundations through grandmaster theory.
+> An interactive, visual chess learning universe powered by React 18, Phaser 3, Chess.js, and Stockfish 19 WebAssembly.
 
 ---
 
-## 🌟 Capabilities in Phase 2
+## ✨ Implemented Capabilities (Phases 1 – 3)
 
-- **Stockfish Engine Intelligence**:
-  - Self-hosted Stockfish 10.0.2 running in a dedicated Web Worker via UCI protocol.
-  - Real-time centipawn evaluation and mate score normalized consistently to White's perspective.
-  - Interactive Evaluation Bar with calculated win probability percentage.
-  - Automatic Principal Variation (PV) translation to Standard Algebraic Notation (SAN).
-  - Stale analysis cancellation and generation ID tracking.
-- **Multi-Session Chess Architecture**:
-  - Independent sessions for Lessons, Openings, Tactics, and Sandbox via `ChessSessionManager`.
-  - Switching between learning worlds never wipes or clobbers in-progress positions.
-- **Interactive Opening Variation Explorer**:
-  - Deep variation trees for **Sicilian Defence** (Najdorf, Dragon, Classical, Alapin), **French Defence** (Winawer, Advance, Classical, Tarrasch), **Caro-Kann Defence** (Classical, Advance, Panov), **Ruy Lopez** (Morphy, Berlin, Marshall), plus Italian Game, Queen's Gambit, London System, and King's Indian.
-  - Clickable move chronology strip allowing one-click jumping to any ply.
-  - Move annotations explaining *why* the move was played, threat profiles, and strategic plans.
-  - Integrated Stockfish evaluation alongside opening positions.
-- **Tactical Arena Interactive Solver**:
-  - Playable drills on the Phaser board for **Fork**, **Pin**, **Skewer**, **Discovered Attack**, and **Back-Rank Mate**.
-  - Multi-move validation with automated opponent counter-replies.
-  - 3-Layer Progressive Hint System: Motif clue ➔ Vulnerable square clue ➔ Candidate move ➔ Full reveal.
-- **Phaser Chessboard Drag-and-Drop & Promotion**:
-  - Smooth piece drag-and-drop alongside traditional click-to-move.
-  - Snap-back animation on illegal moves or cancellations.
-  - Interactive Pawn Promotion Modal offering Queen, Rook, Bishop, or Knight.
-  - Dynamic Board Orientation flipping (White vs Black perspective with coordinated rank/file labels).
-- **Procedural Web Audio Layer**:
-  - Synthesized via the Web Audio API with zero external audio assets (piece select, move, capture, check, castle, illegal, success, failure).
-  - Sound mute toggle in Header with persistent preference.
+### 1. AI Sparring Arena (`Stockfish 19.0.1 Lite WASM`)
+- **Playable Computer Opponent**: Full White, Black, or Random color matches against a dedicated off-thread Stockfish 19 Lite single-threaded NNUE worker (`public/engine/stockfish-19-lite-single.js` + `.wasm`).
+- **Six Difficulty Tiers**: *Beginner — Cadet* (~800 approx.), *Easy — Apprentice* (~1000 approx.), *Intermediate — Strategist* (~1200 approx.), *Advanced — Challenger* (`UCI_LimitStrength`, 1500), *Expert — Master* (`UCI_LimitStrength`, 1900), and *Maximum — Grandmaster* (2500+ approx. NNUE). *(Displayed ratings are approximate estimates rather than calibrated human tournament ratings.)*
+- **Match Controls & Analysis**: Turn-coordinated Practice-Mode Undo, Restart, Flip Board, Hints, Resign, PGN export, custom depth/movetime limits, accurate checkmate/stalemate/draw detection, and one-click post-game Stockfish evaluation.
+
+### 2. Interactive Endgame Citadel
+- **Playable Technique Drills**: 8 verified lessons across **King & Pawn** (*Direct Opposition*, *Key Squares*, *Rule of the Square*, *Distant Opposition*), **Rook Endgames** (*Lucena Bridge*, *Philidor Defense*), and **Checkmate Training** (*King & Queen vs King*, *King & Rook vs King*).
+- **Branching & Objective Validation**: Supports multiple acceptable moves, branch-specific opponent replies, and actual board goal checks (checkmate & promotion).
+- **5-Level Progressive Hints & Guides**: Strategic Objective → Important Squares → Piece & Plan → Candidate Move → Full Continuation, complete with accuracy/mastery persistence.
+
+### 3. Personal Repertoire Builder
+- **White & Black Systems**: Create, rename, delete, filter, and search personal opening lines, variation branches, move annotations, and preferred lines.
+- **Import & Export**: Pull verified lines directly from *Opening Kingdom*, export/import multi-game PGN (preserving `{comments}` and `(...)` variations), and backup/restore via schema-validated JSON.
+- **Interactive Recall Training & Spaced Repetition**: Drill lines directly on an isolated Phaser chessboard session with automated opponent responses and SM-2-inspired recall scheduling (`SpacedRepetitionService`).
+
+### 4. Visual Board Intelligence (`BoardOverlayManager`)
+- **MultiPV Engine Arrows**: Displays Stockfish best move and up to 2 alternative candidate arrows, variation paths, and last-move vectors.
+- **Pin-Aware Attack Maps**: Visualizes pseudo-legal piece control (`Q/R/B/N/P/K` or All, White/Black/Contested) while clearly distinguishing legal moves constrained by pins and checks.
+- **Resilience**: Automatically realigns arrows, highlights, and tactical/strategic markers on board flips and canvas resizes.
+
+### 5. Core Academy Worlds (Phases 1–2 Preserved)
+- **Opening Kingdom** interactive variation explorer, **Tactical Arena** multi-move puzzle solver, **Italian Game Masterclass**, **Multi-Session Isolation** (`ChessSessionManager`), **Pawn Promotion Modal**, and procedural **Web Audio** synthesis.
+
+---
+
+## 🛠️ Engine Requirements & Licensing
+
+- **Engine**: Stockfish 19 Lite Single-Threaded WASM (`stockfish@19.0.1`, NNUE `nn-61e7af4bb97d.nnue`).
+- **Static Hosting**: Single-threaded build requires **no** special COOP/COEP cross-origin isolation HTTP headers.
+- **License**: GNU General Public License v3.0 (GPLv3). Engine binaries and verbatim license/source notices are preserved in [`public/engine/LICENSE.txt`](public/engine/LICENSE.txt) and [`public/engine/NOTICE.md`](public/engine/NOTICE.md). Upstream source: <https://github.com/nmrugg/stockfish.js>.
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Install Dependencies
 ```bash
+# 1. Install dependencies
 npm install
-```
 
-### 2. Run Automated Tests
-```bash
+# 2. Run automated unit & integration test suites
 npm test
-```
-Runs 49 automated test suites validating UCI parsing, move legality, FEN alignment, multi-session state, and tactical puzzles.
 
-### 3. Run Development Server
-```bash
+# 3. Start development server (http://localhost:3000)
 npm run dev
-```
-Open your browser at `http://localhost:3000`.
 
-### 4. Build for Production
-```bash
+# 4. Run TypeScript check & production build
 npm run build
 npm run preview
-```
-
----
-
-## 📂 Project Structure
-
-```
-├── public/
-│   └── engine/              # Self-hosted Stockfish engine (JS, WASM, LICENSE)
-├── src/
-│   ├── components/
-│   │   ├── dashboard/       # Progression, WorldsGrid, DailyChallenge
-│   │   ├── endgames/        # Endgame Citadel view
-│   │   ├── engine/          # EngineAnalysisPanel (eval bar, best move, PV)
-│   │   ├── game/            # PhaserGameContainer (with Promotion Modal)
-│   │   ├── layout/          # Header (with audio toggle), Sidebar, AppLayout
-│   │   ├── lesson/          # Interactive Italian Game Masterclass
-│   │   ├── openings/        # Interactive Opening Variation Tree Explorer
-│   │   └── tactics/         # Playable Tactical Arena Solver
-│   ├── content/             # Verified chess content, openings & multi-move puzzles
-│   ├── game/
-│   │   ├── assets/          # High-DPI Vector SVG piece textures
-│   │   ├── scenes/          # BootScene, PreloadScene, ChessboardScene, AcademyScene
-│   │   └── config.ts        # Phaser 3 Game configuration
-│   ├── hooks/               # useChessState, useEngineAnalysis
-│   ├── services/
-│   │   ├── engine/          # StockfishService (Web Worker) & UCIParser
-│   │   ├── AudioManager.ts  # Web Audio API procedural sound synthesizer
-│   │   └── ChessController.ts # Multi-session state management
-│   ├── types/               # TypeScript interfaces for Chess, Openings, Puzzles, Engine
-│   ├── App.tsx              # Root view router
-│   ├── main.tsx             # Entry point
-│   └── index.css            # Tailwind directives & luxury styling
-├── CHESS.md                 # Chess knowledge blueprint (28 sections)
-├── ARCHITECTURE.md          # Technical architectural specification
-├── ROADMAP.md               # Multi-phase development roadmap
-└── CONTENT_GUIDELINES.md    # Content verification and schema guidelines
 ```

@@ -1,57 +1,39 @@
 # ROADMAP.md — The Chess Atlas Evolution Strategy
 
 ## Phase 1: Foundation & Interactive Core (Completed)
-- [x] Set up React 18, TypeScript, Vite, Tailwind CSS.
-- [x] Integrate Phaser 3 game framework with responsive container mount.
-- [x] Design dark, cinematic visual theme (charcoal, obsidian, gold accents, warm ivory).
-- [x] Implement Shared `ChessController` backed by `chess.js`.
-- [x] Implement modular Phaser scenes (`BootScene`, `PreloadScene`, `ChessboardScene`, `AcademyScene`).
-- [x] Visual chessboard rendering with legal moves, captures, check indicators, and coordinates.
-- [x] Build Sanctum Dashboard with progression banner, learning worlds, daily challenges, and chronicles.
-- [x] Build Opening Kingdom variation explorer with verified repertoires.
-- [x] Build Tactical Arena and Endgame Citadel module interfaces.
-- [x] Build interactive Italian Game step-by-step playable lesson with automated bot opponent responses.
-- [x] Comprehensive documentation suite (`CHESS.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `CONTENT_GUIDELINES.md`).
+- [x] Set up React 18, TypeScript, Vite, Tailwind CSS, and Phaser 3 container mount.
+- [x] Dark luxury academy UI theme with Sanctum Dashboard and core learning views.
+- [x] Shared `ChessController` backed by `chess.js` + interactive Italian Game lesson.
 
 ---
 
-## Phase 2: Chess Intelligence, Opening Variation Explorer & Interactive Training (Current - Completed)
-- [x] Self-hosted Stockfish WebAssembly/JS Web Worker integration with UCI protocol.
-- [x] Robust UCI parser with White-relative evaluation normalization and PV-to-SAN conversion.
-- [x] Visual Engine Analysis panel with dynamic evaluation bar, win probability, depth control, and candidate lines.
-- [x] Stale analysis cancellation and generation ID tracking.
-- [x] Multi-session chess state architecture (`ChessSessionManager`) isolating Openings, Tactics, Lessons, and Sandbox.
-- [x] Interactive Opening Variation Explorer with clickable move trees, breadcrumbs, and deep move annotations.
-- [x] Expanded opening systems: Sicilian Defence (4 lines), French Defence (4 lines), Caro-Kann Defence (3 lines), Ruy Lopez (3 lines).
-- [x] Interactive Tactical Arena puzzle solver on the board with multi-move validation, opponent responses, and celebration.
-- [x] 3-layer progressive hint system (Motif ➔ Target Square ➔ Candidate Move ➔ Reveal).
-- [x] 5 verified tactical puzzles covering Fork, Pin, Skewer, Discovered Attack, and Back-Rank Mate.
-- [x] Phaser chessboard Drag-and-Drop piece movement with snap-back on illegal moves.
-- [x] Interactive Pawn Promotion Modal (Queen, Rook, Bishop, Knight).
-- [x] Dynamic Board Orientation (White vs Black perspective with coordinated coordinate flips).
-- [x] Procedural Web Audio API sound synthesizer (select, move, capture, check, castle, illegal, success, failure) with mute toggle.
-- [x] Automated test suite with 49 verified unit tests (`npm test`).
+## Phase 2: Chess Intelligence, Opening Explorer & Interactive Training (Completed)
+- [x] Dedicated Web Worker Stockfish integration, `UCIParser`, and live evaluation panel.
+- [x] Multi-session isolation (`ChessSessionManager`) for Openings, Tactics, Lessons, Sandbox.
+- [x] Opening Kingdom variation trees (Sicilian, French, Caro-Kann, Ruy Lopez, etc.) with move annotations.
+- [x] Tactical Arena interactive multi-move solver with progressive 3-layer hints.
+- [x] Phaser drag-and-drop, click-to-move, Pawn Promotion modal, Board orientation, and Web Audio synthesis.
 
 ---
 
-## Phase 3: Engine Sparring, Endgame Citadel Solver & Repertoire Trainer (Next Phase)
-- [ ] AI sparring bot with selectable Elo tiers (800 Cadet to 2500+ Grandmaster).
-- [ ] Interactive Endgame Citadel solver with theoretical technique validation (Opposition, Lucena, Philidor).
-- [ ] Personal Repertoire Builder: save customized opening lines and train against computer lines.
-- [ ] Interactive Board Arrows & Threat Highlighting drawn via Phaser graphics.
-- [ ] Game PGN import & automated blunder detection report.
+## Phase 3: Engine Modernisation, AI Sparring, Endgame Mastery, Personal Repertoire & Board Intelligence (Completed)
+- [x] **Module A — Stockfish Engine Modernisation**: Migrated from Stockfish 10.0.2 to locally hosted **Stockfish 19.0.1 Lite Single-Threaded WASM** (`nn-61e7af4bb97d.nnue`), runtime UCI option discovery, MultiPV parsing, `isready` cancellation barrier, GPLv3 license & attribution notices.
+- [x] **Module B — AI Sparring Arena**: Full playable White/Black/Random games against dedicated Stockfish 19 instance across 6 calibrated presets (`Beginner — Cadet` to `Maximum — Grandmaster`), practice-mode turn-coordinated Undo, Hint, Restart, Resign, PGN export, and post-game Engine Analysis.
+- [x] **Module C — Endgame Citadel Interactive Solver**: 8 engine-verified playable lessons across King & Pawn (Direct Opposition, Key Squares, Rule of the Square, Distant Opposition), Rook Endgames (Lucena Bridge, Philidor Defense), and Checkmate Training (K+Q vs K, K+R vs K) with branching validation, 5-level progressive hints, visual guides, and persistent accuracy/mastery tracking.
+- [x] **Module D — Personal Repertoire Builder**: Layered Repository/Storage/Schema/ImportExport architecture supporting White & Black repertoires, custom lines & variation branches, Opening Kingdom variation import, PGN & validated JSON import/export, SM-2-inspired spaced repetition (`SpacedRepetitionService`), and isolated Phaser board recall training (`repertoire-training`).
+- [x] **Module E — Visual Board Intelligence**: `BoardOverlayManager` integrated with `ChessboardScene` & `BoardOverlayService`, rendering Best Move + Candidate MultiPV arrows, Last Move & Variation arrows, Attack Map overlays (distinguished cleanly from legal moves under pins/checks), Strategic Annotations, and orientation/resize coordinate alignment.
 
 ---
 
-## Phase 4: Strategy Chamber, Checkmate Vault & GM Archives
-- [ ] Launch the Strategy Chamber (pawn structure visualizer, outpost highlighting, colored board overlays).
-- [ ] Launch the Checkmate Vault (30+ iconic mating patterns with guided exercises).
-- [ ] Launch the Grandmaster Archives (playable immortal games with interactive master commentary).
+## Phase 4: Strategy Chamber, Checkmate Vault & GM Archives (Next)
+- [ ] **Strategy Chamber**: Deep pawn structure visualizer, multi-stage weak-square / outpost exercises, and strategic planning quizzes.
+- [ ] **Checkmate Vault**: 30+ classical mating pattern drills (Anastasia's, Smothered, Arabian, Boden's, Back-Rank) with timer/accuracy modes.
+- [ ] **Grandmaster Archives**: Curated historical immortal games with move-by-move narrative commentary, Stockfish post-mortem blunder classification, and "Guess the GM Move" training.
+- [ ] **Game PGN Import & Automated Blunder Report**: Full-game review pipeline computing centipawn loss charts and critical turning points.
 
 ---
 
-## Phase 5: Backend, Progression & Persistence
-- [ ] Supabase integration (authentication, cloud save, database).
-- [ ] User profile, skill radar chart (Tactics, Openings, Endgames, Strategy, Calculation).
-- [ ] Achievement runes, unlockable piece sets and board themes.
-- [ ] PWA support for desktop and mobile tablet offline play.
+## Phase 5: Cloud Persistence, Profiles & Offline PWA
+- [ ] Optional cloud backend synchronization behind `IRepertoireRepository` and progression services.
+- [ ] Player skill radar analytics across Openings, Tactics, Endgames, Strategy, and Sparring.
+- [ ] Custom SVG piece themes, board materials, and offline Service Worker PWA packaging.

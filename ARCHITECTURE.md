@@ -2,106 +2,84 @@
 
 ## 1. Architectural Overview
 
-The Chess Atlas combines high-performance visual game rendering with rich, accessible web UI components. The platform is built on **React 18**, **Phaser 3**, **Chess.js**, a self-hosted **Stockfish Web Worker**, a procedural **Web Audio Manager**, and a **Multi-Session Chess State Architecture**.
+The Chess Atlas combines Phaser 3 interactive board rendering with modular TypeScript chess services, a modern locally hosted Stockfish 19 Lite WebAssembly engine, a procedural Web Audio Manager, and an isolated multi-session architecture built in React 18, Vite, and Tailwind CSS.
 
 ```
 +-----------------------------------------------------------------------------------+
 |                                     REACT ROOT                                    |
-|  +--------------------+  +-----------------------------------------------------+  |
-|  |     Header UI      |  |  Sidebar: Navigation / World Selector / Sound Toggle|  |
-|  +--------------------+  +-----------------------------------------------------+  |
-|                                                                                   |
-|  +-----------------------------------------------------------------------------+  |
-|  |                           ACTIVE WORLD VIEW                                 |  |
-|  |  +-------------------------------+  +------------------------------------+  |  |
-|  |  |      PHASER CONTAINER         |  |       REACT EDUCATIONAL PANELS     |  |  |
-|  |  |  +-------------------------+  |  |  - Opening Variation Tree          |  |  |
-|  |  |  |       Phaser 3          |  |  |  - Tactical Puzzle Solver & Hints  |  |  |
-|  |  |  |  - Drag-and-Drop        |  |  |  - Move Annotations & Threat Plans |  |  |
-|  |  |  |  - Click-to-Move        |  |  |  - Move Chronology (SAN)           |  |  |
-|  |  |  |  - Promotion Dialog     |  |  |  - Stockfish Engine Analysis Panel |  |  |
-|  |  |  |  - Dynamic Orientation  |  |  +------------------------------------+  |  |
-|  |  |  +-------------------------+  |                                          |  |
-|  |  +-------------------------------+                                          |  |
-|  +-----------------------------------------------------------------------------+  |
-+------------------------------------┬----------------------------------------------+
-                                     │
-                                     ▼
-                     +───────────────────────────────+
-                     │     CHESS SESSION MANAGER     │
-                     │  - 'lesson' session           │
-                     │  - 'opening' session          │
-                     │  - 'tactics' session          │
-                     │  - 'sandbox' session          │
-                     │  - Authoritative controllers  │
-                     +───────────────┬───────────────+
-                                     │
-                 ┌───────────────────┴───────────────────┐
-                 ▼                                       ▼
-  +───────────────────────────────+       +───────────────────────────────+
-  |           CHESS.JS            |       |       STOCKFISH SERVICE       |
-  |  - Legal move generation      |       |  - Web Worker (/engine/...)   |
-  |  - Check / Checkmate rules    |       |  - UCI Parser & Evaluation    |
-  |  - FEN / PGN serialization    |       |  - White-relative perspective |
-  |  - Turn & castling rights     |       |  - Generation ID cancellation |
-  +───────────────────────────────+       +───────────────────────────────+
+|  Header (Progression & Audio) | Sidebar (Dashboard, Sparring, Endgame, Rep, ...)  |
++-----------------------------------------┬-----------------------------------------+
+                                          ▼
+  +-----------------------------------+   +----------------------------------------+
+  |       PHASER GAME CONTAINER       |   |       FEATURE REALMS & SERVICES        |
+  |  +-----------------------------+  |   |  - SparringService (AI Opponent)       |
+  |  |       ChessboardScene       |  |   |  - EndgameValidator & ProgressService  |
+  |  |  - Tweened Piece Animation  |  |   |  - RepertoireService + Storage/PGN     |
+  |  |  - Drag & Click-to-Move     |  |   |  - OpeningExplorerView                 |
+  |  |  - BoardOverlayManager      |  |   |  - TacticsView & LessonView            |
+  |  +--------------┬--------------+  |   |  - EngineAnalysisPanel (MultiPV)       |
+  +-----------------|-----------------+   +--------------------┬-------------------+
+                    │                                          │
+                    ▼                                          ▼
+  +-----------------------------------+   +----------------------------------------+
+  |       CHESS SESSION MANAGER       |   |         STOCKFISH 19 WASM SERVICE      |
+  |  - 'sparring' (vs AI Opponent)    |   |  - stockfish-19-lite-single.js/wasm    |
+  |  - 'endgame' (Citadel Solver)     |   |  - MultiPV (1..3) + UCI_LimitStrength  |
+  |  - 'repertoire-training'          |   |  - UCI_Elo (1320-3190) & Skill Level   |
+  |  - 'opening' | 'tactics'          |   |  - isready/readyok Generation Sync     |
+  |  - 'lesson'  | 'sandbox'          |   |  - Shared Analysis vs Dedicated Bot    |
+  +-----------------------------------+   +----------------------------------------+
 ```
 
 ---
 
-## 2. Multi-Session Chess State Architecture
+## 2. Stockfish 19 Engine Architecture (Module A)
 
-In Phase 2, The Chess Atlas transitioned from a single global controller to an isolated **Multi-Session Architecture** via `ChessSessionManager` (`src/services/ChessController.ts`):
-- **Session Isolation**: Opening exploration, tactical drills, masterclass lessons, and free-play sandbox each maintain their own `ChessController` instance.
-- **Cross-World Preservation**: Navigating between the Opening Kingdom and Tactical Arena never clobbers active board states or variation trees.
-- **Active Delegation**: The Phaser chessboard and shared hooks dynamically listen to `sessionManager.subscribeActive()`, syncing automatically with whichever realm the user is currently exploring.
-
----
-
-## 3. Stockfish Engine Web Worker Integration
-
-The engine analysis runs completely off the main thread inside a dedicated Web Worker to guarantee 60fps rendering in Phaser:
-- **Local Engine Distribution**: Self-hosted Stockfish 10.0.2 / WebAssembly assets served directly from `public/engine/stockfish.js` and `public/engine/stockfish.wasm` under the GNU GPL v3 license. Zero runtime dependency on external CDNs.
-- **UCI Protocol Lifecycle**:
-  1. Spawns Web Worker and initiates handshake: `uci` ➔ `uciok` ➔ `isready` ➔ `readyok`.
-  2. Submits position via `ucinewgame` followed by `position fen <fen>`.
-  3. Commands search: `go depth <N>` (depths 8, 12, 16, 20).
-  4. Parses real-time `info` packets containing depth, selective depth, score (centipawns or mate), nodes, nps, and principal variation (PV).
-  5. Concludes on `bestmove <uci>` or explicit `stop`.
-- **Perspective Normalization**: Stockfish UCI reports scores relative to the side to move. The `UCIParser` normalizes all scores to **White's perspective** (+ means White advantage, - means Black advantage) and computes win probability using the FIDE/Lichess logistic formula.
-- **Race Condition & Stale Response Safety**: Each analysis request increments a `generationId`. Messages arriving from previous generation searches are discarded immediately.
-- **PV to SAN Conversion**: The parser clones the active FEN inside a headless `Chess` instance and maps raw UCI tokens (`e2e4 e7e5`) into verified Standard Algebraic Notation (`1. e4 e5`).
+- **Distribution**: Upgraded from `stockfish.js@10.0.2` to official `stockfish@19.0.1` Lite Single-Threaded WebAssembly (`public/engine/stockfish-19-lite-single.js` and `public/engine/stockfish-19-lite-single.wasm`, embedded NNUE `nn-61e7af4bb97d.nnue`, ~1.87 MB total).
+- **Licensing & Origin**: Distributed under **GNU GPLv3** (`public/engine/LICENSE.txt` and `public/engine/NOTICE.md`, upstream `https://github.com/nmrugg/stockfish.js`).
+- **Why Single-Threaded Lite**: Operates on standard static hosts inside a dedicated `Worker` without requiring `Cross-Origin-Opener-Policy` / `Cross-Origin-Embedder-Policy` headers (`SharedArrayBuffer`).
+- **Runtime Option Discovery & Sync Barrier**:
+  - Parses `id name` and `option name` lines during the `uci` handshake to discover exact engine limits (`UCI_LimitStrength`, `UCI_Elo` [1320–3190], `Skill Level` [0–20], `MultiPV`).
+  - Uses an `isready` / `readyok` synchronization barrier whenever interrupting an active search alongside monotonic `generationId` checks so delayed `bestmove` packets from cancelled positions can never apply to newer positions.
+  - Supports **MultiPV** parsing (`UCIParser.formatAnalysis`), maintaining rank-1 evaluation cleanly alongside up to 3 candidate variations (`candidateLines`).
 
 ---
 
-## 4. Interactive Board Mechanics (Phaser 3)
+## 3. AI Sparring Session & Opponent Lifecycle (Module B)
 
-### Drag-and-Drop & Click-to-Move
-`ChessboardScene.ts` supports both desktop/touch drag-and-drop and traditional click-to-move:
-- Dragging a piece brings its sprite to depth 100 and highlights valid destination squares (subtle gold dots for quiet moves, red rings for captures).
-- Dropping on an illegal square or outside the board smoothly resets the piece to its origin without state corruption.
-- Clicking without dragging acts as standard click-to-select.
-
-### Pawn Promotion Modal
-`PhaserGameContainer.tsx` intercepts pawn advances to the 8th rank via `attemptMove()`, presenting an interactive promotion dialog (Queen, Rook, Bishop, Knight) with high-DPI vector artwork. Auto-queen assumptions are eliminated.
-
-### Board Orientation
-Boards can be viewed from either White's or Black's perspective (`controller.setOrientation('black')`). Tactical puzzles automatically orient the board to the solver's side to move, recalculating square coordinates and sprite positions dynamically.
+- **Isolated Engine & Session**: `SparringService` (`src/services/SparringService.ts`) instantiates its own dedicated `StockfishService` instance separate from the UI `stockfishService` analysis singleton, bound to the isolated `'sparring'` session in `ChessSessionManager`.
+- **Lifecycle**:
+  1. `startGame(settings)` resets `'sparring'`, sets orientation and `interactiveColor` (`w` or `b`), and triggers Stockfish immediately if the player chooses Black.
+  2. When the player makes a legal move via drag-and-drop or click-to-move, `ChessboardScene` rejects opponent-color drags via `canInteractWithPiece()`, and `SparringService` locks board interaction (`phase = 'engine-thinking'`) while Stockfish calculates.
+  3. Incoming `bestmove` responses are verified against `activeMatchId`, active phase `'engine-thinking'`, exact expected FEN, and legal `chess.js` execution (`makeMove`).
+  4. `ChessboardScene` tweens piece transitions smoothly (`140ms`) and unlocks player interaction on turn return.
+- **Difficulty Calibration**: Six presets (`Beginner — Cadet`, `Easy — Apprentice`, `Intermediate — Strategist`, `Advanced — Challenger`, `Expert — Master`, `Maximum — Grandmaster`). Displayed ratings are explicitly marked approximate; tiers ≥1320 leverage `UCI_LimitStrength` + `UCI_Elo` while lower tiers use `Skill Level` and depth/movetime caps.
+- **Turn-Coordinated Undo & Game Over**: Practice-mode Undo cancels active searches and rewinds both AI and player half-moves back to the player's turn. Completion detects checkmate winner accurately (`chessState.turn` holds the mated side), stalemate, repetition, insufficient material, 50-move rule, and resignation, persisting match history in `localStorage`.
 
 ---
 
-## 5. Procedural Web Audio System
+## 4. Endgame Citadel Validation Architecture (Module C)
 
-`src/services/AudioManager.ts` implements a Web Audio API procedural sound synthesizer:
-- **Zero Audio Assets**: Sounds are generated purely via AudioContext oscillators (sine, triangle, square, sawtooth), envelope shaping, and frequency ramps.
-- **Latency & Reliability**: Instantaneous response with zero network requests or audio decoding errors.
-- **Sound Events**:
-  - `select`: 800Hz gentle tick.
-  - `move`: tactile woody thud.
-  - `capture`: sharp impact thud.
-  - `castle`: double piece tap.
-  - `check`: harmonic dual chime (587Hz / 880Hz).
-  - `illegal`: low discordant warning buzz.
-  - `success`: ascending major triad flourish (C-E-G-C).
-  - `failure`: descending minor tone.
-- **Mute Persistence**: Preferences persist in `localStorage` and toggle via the application Header.
+- **Position-Indexed Branching Engine**: `EndgameValidator` (`src/services/EndgameValidator.ts`) operates over verified node graphs (`EndgameLessonNode`), supporting multiple acceptable player continuations (`acceptableMoves`), branch-specific opponent replies, and dynamic objective verification (`checkObjectiveSatisfied()` for `deliver-checkmate`, `promote-pawn`, `reach-key-square`, `build-bridge`, `hold-draw`).
+- **5-Level Progressive Hints**: Levels 1 (Strategic Objective) → 2 (Key Squares + board rings) → 3 (Piece & Plan) → 4 (Candidate Move + board arrow) → 5 (Full Continuation).
+- **Progress Persistence**: `EndgameProgressService` tracks per-lesson attempts, accuracy, repeated mistakes, hints used, and mastery status (`unstarted`, `practicing`, `mastered`).
+
+---
+
+## 5. Personal Repertoire Builder Services (Module D)
+
+Modular layered design inside `src/services/repertoire/`:
+- `RepertoireSchema.ts`: Runtime validation for FENs, move legality via `chess.js`, branches, and JSON import bundles.
+- `RepertoireStorage.ts`: Versioned `localStorage` persistence (`chess_atlas_repertoires_v2`) with automatic v1 migration.
+- `RepertoireRepository.ts`: `IRepertoireRepository` interface + `LocalRepertoireRepository`, isolating storage so future backend sync can be swapped seamlessly.
+- `RepertoireImportExport.ts`: Multi-game PGN import/export preserving headers, `{comments}`, and `(...)` RAV variation branches, alongside schema-validated JSON import/export.
+- `SpacedRepetitionService.ts`: Transparent SM-2-inspired recall scheduler separated from CRUD persistence.
+- **Session Isolation**: Interactive recall training executes on `'repertoire-training'` in `ChessSessionManager`, never mutating source repertoire lines.
+
+---
+
+## 6. Visual Board Intelligence & Overlay Manager (Module E)
+
+- **Decoupled Overlay Layer**: `BoardOverlayManager` (`src/game/overlays/BoardOverlayManager.ts`) manages a dedicated Phaser depth-50 graphics & label layer inside `ChessboardScene`, driven reactively by `BoardOverlayService`.
+- **Attack Maps vs Legal Moves**: `computeAttackMap` (`src/utils/chessAttackMap.ts`) calculates geometric ray/knight/pawn/king control separately from `chess.moves({ verbose: true })` legal destinations, explicitly identifying pinned pieces (`pinnedSquares`) and check evasions.
+- **Coordinate Sync**: Every board flip (`setOrientation`) or canvas resize recomputes square geometry and invokes `overlayManager.setLayout()` and `redraw()`, preventing duplicate or misaligned graphics across consecutive positions.

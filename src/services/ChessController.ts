@@ -19,11 +19,45 @@ export class ChessController {
   private historyStack: { fen: string; lastMove: { from: Square; to: Square } | null }[] = [];
   private orientation: BoardOrientation = 'white';
   private pendingPromotion: PendingPromotion | null = null;
+  private interactiveColor: Color | null = null;
+  private interactionLocked: boolean = false;
 
   constructor(id: string = 'default') {
     this.id = id;
     this.game = new Chess();
     this.historyStack.push({ fen: this.game.fen(), lastMove: null });
+  }
+
+  public getInteractiveColor(): Color | null {
+    return this.interactiveColor;
+  }
+
+  public setInteractiveColor(color: Color | null): void {
+    if (this.interactiveColor !== color) {
+      this.interactiveColor = color;
+      this.notify();
+    }
+  }
+
+  public isInteractionLocked(): boolean {
+    return this.interactionLocked;
+  }
+
+  public setInteractionLocked(locked: boolean): void {
+    if (this.interactionLocked !== locked) {
+      this.interactionLocked = locked;
+      if (locked) {
+        this.selectedSquare = null;
+      }
+      this.notify();
+    }
+  }
+
+  public canInteractWithPiece(color: Color): boolean {
+    if (this.interactionLocked || this.game.isGameOver()) return false;
+    if (color !== this.game.turn()) return false;
+    if (this.interactiveColor !== null && color !== this.interactiveColor) return false;
+    return true;
   }
 
   public getOrientation(): BoardOrientation {
@@ -78,6 +112,8 @@ export class ChessController {
       isCheck: this.game.inCheck(),
       isCheckmate: this.game.isCheckmate(),
       isStalemate: this.game.isStalemate(),
+      isThreefoldRepetition: this.game.isThreefoldRepetition(),
+      isInsufficientMaterial: this.game.isInsufficientMaterial(),
       isDraw: this.game.isDraw(),
       isGameOver: this.game.isGameOver(),
       moveHistory: this.moveHistory,
@@ -91,6 +127,8 @@ export class ChessController {
       fullMoves: Math.floor((this.moveHistory.length / 2) + 1),
       orientation: this.orientation,
       pendingPromotion: this.pendingPromotion,
+      interactiveColor: this.interactiveColor,
+      interactionLocked: this.interactionLocked,
     };
   }
 
@@ -108,14 +146,14 @@ export class ChessController {
   }
 
   public selectSquare(square: Square | null): void {
-    if (this.pendingPromotion) return;
+    if (this.pendingPromotion || this.interactionLocked || this.game.isGameOver()) return;
 
     if (this.selectedSquare === square) {
       this.selectedSquare = null;
       this.notify();
     } else if (square) {
       const piece = this.game.get(square);
-      if (piece && piece.color === this.game.turn()) {
+      if (piece && piece.color === this.game.turn() && (this.interactiveColor === null || piece.color === this.interactiveColor)) {
         this.selectedSquare = square;
         audioManager.play('select');
         this.notify();
@@ -348,6 +386,9 @@ class ChessSessionManager {
     this.sessions.set('lesson', new ChessController('lesson'));
     this.sessions.set('opening', new ChessController('opening'));
     this.sessions.set('tactics', new ChessController('tactics'));
+    this.sessions.set('sparring', new ChessController('sparring'));
+    this.sessions.set('endgame', new ChessController('endgame'));
+    this.sessions.set('repertoire-training', new ChessController('repertoire-training'));
   }
 
   public getSession(id: string): ChessController {
