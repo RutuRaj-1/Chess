@@ -83,3 +83,27 @@ Modular layered design inside `src/services/repertoire/`:
 - **Decoupled Overlay Layer**: `BoardOverlayManager` (`src/game/overlays/BoardOverlayManager.ts`) manages a dedicated Phaser depth-50 graphics & label layer inside `ChessboardScene`, driven reactively by `BoardOverlayService`.
 - **Attack Maps vs Legal Moves**: `computeAttackMap` (`src/utils/chessAttackMap.ts`) calculates geometric ray/knight/pawn/king control separately from `chess.moves({ verbose: true })` legal destinations, explicitly identifying pinned pieces (`pinnedSquares`) and check evasions.
 - **Coordinate Sync**: Every board flip (`setOrientation`) or canvas resize recomputes square geometry and invokes `overlayManager.setLayout()` and `redraw()`, preventing duplicate or misaligned graphics across consecutive positions.
+
+---
+
+## 7. Phase 4 Learning Architecture & Dynamic Code Splitting
+
+### A. Game Import & Persistence Pipeline (`src/services/analysis/`)
+- **`PgnParser.ts`**: Splits single or multi-game PGN batches (Chess.com, Lichess, standard PGNs), extracts full headers (`Event`, `Site`, `Date`, `Round`, `White`, `Black`, `WhiteElo`, `BlackElo`, `Result`, `TimeControl`, `ECO`, `Opening`, `FEN`, `SetUp`), validates every move via `chess.js`, preserves `{...}` comments, NAGs, and `(...)` variation branches, and produces per-game validation diagnostics without silently discarding unsupported tags.
+- **`GameImportService.ts`**: Generates batch validation previews prior to saving and supports one-click post-sparring match import.
+- **`GameRepository.ts`**: `IGameRepository` abstraction over versioned `localStorage` schemas (`chess_atlas_games_v1` and `chess_atlas_game_analyses_v1`), keeping original imported PGNs strictly separated from derived Stockfish analysis and draft puzzle annotations for cloud-sync compatibility.
+
+### B. Automated Engine Analysis Pipeline & Evaluation Model
+- **`AnalysisJobService.ts`**: Instantiates **one** dedicated `StockfishService` worker adapter per analysis job (avoiding per-position worker instantiation), queues game positions sequentially with progress tracking, retries transient worker errors once, caches evaluations by `fen::mode`, and protects against stale results via unique `jobId` + `generationId` checks.
+- **Search Budget Modes**: `Quick` (depth 8 / 250ms), `Standard` (depth 12 / 650ms, MultiPV 3), and `Deep` (depth 16 / 1400ms, MultiPV 3).
+- **Evaluation & Classification (`MoveClassifier.ts`)**: Preserves White-relative UCI evaluation scores inside `UCIParser` and `PlyEvaluation`, then converts evaluations to mover-relative scores before computing loss heuristics (`best`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`, `forced`). Mate-score swings are tracked distinctly (`isMateSwing`) rather than disguised as ordinary centipawn differences.
+- **Mistake-to-Lesson Extraction (`MistakeAnalyzer.ts`)**: Verifies board geometry via `chess.js` before attaching concept labels (`Fork`, `Hanging Piece`, `Back-Rank Weakness`, `Discovered Attack`, `Weak King`, `Missed Checkmate`, etc.) and validates candidate continuations into `verified-draft` training puzzles (`SuggestedPuzzle`).
+
+### C. Curated Phase 4 Learning Realms & Session Isolation
+- **Strategy Chamber** (`'strategy'` session): Structured curriculum spanning all 6 strategic categories with `BoardOverlayService` annotations, candidate plan comparison/demos, and move exercises.
+- **Checkmate Vault** (`'checkmate'` session): Verified mating patterns & defensive counterattack drills validated end-to-end against `chess.isCheckmate()`.
+- **Grandmaster Archives** (`'grandmaster'` session): Non-destructive historical replay preserving public-domain game scores separately from original Chess Atlas commentary and optional live Stockfish evaluation.
+
+### D. Application Performance & Code Splitting
+- All 10 heavy learning realms in `src/App.tsx` load lazily via `React.lazy` and `Suspense`, keeping the initial `DashboardView` shell independent of realm catalogs and board runtime.
+- `PhaserGameContainer.tsx` dynamically imports both `phaser` and `src/game/config.ts` on mount with async cancellation guards (`cancelled` ref) to prevent duplicate `Phaser.Game` instances across fast route switches.

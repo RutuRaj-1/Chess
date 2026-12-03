@@ -25,11 +25,12 @@
 
 ---
 
-## Phase 4: Strategy Chamber, Checkmate Vault & GM Archives (Next)
-- [ ] **Strategy Chamber**: Deep pawn structure visualizer, multi-stage weak-square / outpost exercises, and strategic planning quizzes.
-- [ ] **Checkmate Vault**: 30+ classical mating pattern drills (Anastasia's, Smothered, Arabian, Boden's, Back-Rank) with timer/accuracy modes.
-- [ ] **Grandmaster Archives**: Curated historical immortal games with move-by-move narrative commentary, Stockfish post-mortem blunder classification, and "Guess the GM Move" training.
-- [ ] **Game PGN Import & Automated Blunder Report**: Full-game review pipeline computing centipawn loss charts and critical turning points.
+## Phase 4: Personal Game Analysis, Strategy Chamber, Checkmate Vault, GM Archives & Performance (Completed)
+- [x] **Game PGN Import & Automated Engine Pipeline**: Single/multi-game Chess.com & Lichess PGN parser preserving headers, comments, variations, and custom FENs; queued single-worker Stockfish 19 game reviewer (`Quick`, `Standard`, `Deep`); perspective-consistent eval loss & mate-swing classification; interactive SVG evaluation graph; critical moments & verified mistake-to-lesson puzzle drafts.
+- [x] **Strategy Chamber**: 8 visual positional lessons spanning all 6 curriculum pillars (`Pawn Structures`, `Weak & Strong Squares`, `Files & Diagonals`, `Piece Activity`, `Positional Plans`, `Positional Evaluation`) with `BoardOverlayService` markers, candidate plan demos, and interactive exercises.
+- [x] **Checkmate Vault**: 10 verified pattern & defence challenges (Back-Rank, Ladder, Smothered, Anastasia's, Arabian, Boden's, Epaulette, Hook, Double-Check Sacrifice, Counterattack Defence) with recognition quiz, 3-tier hints, and Chess.js checkmate verification.
+- [x] **Grandmaster Archives**: 6 curated historical public-domain masterpieces (Morphy, Anderssen Immortal & Evergreen, Rubinstein Immortal, Botvinnik-Capablanca, Byrne-Fischer) with non-destructive replay, "Predict Next Move" mode, live Stockfish toggle, and explicit provenance/licence attribution.
+- [x] **Performance Optimisation**: Route-level `React.lazy` splitting + dynamic on-demand `Phaser` loading reducing initial JS bundle from `1,949.36 kB` (`470.94 kB` gzip) down to `334.46 kB` (`101.34 kB` gzip).
 
 ---
 

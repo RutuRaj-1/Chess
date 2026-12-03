@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Activity,
   BookOpen,
   Swords,
   Castle,
@@ -9,7 +10,6 @@ import {
   Bot,
   Layers,
   ArrowRight,
-  Lock,
 } from 'lucide-react';
 import { ActiveTab } from '../layout/Sidebar';
 
@@ -20,20 +20,50 @@ interface WorldsGridProps {
 export const WorldsGrid: React.FC<WorldsGridProps> = ({ onSelectWorld }) => {
   const worlds = [
     {
+      id: 'analysis' as ActiveTab,
+      title: 'Game Analysis Lab',
+      subtitle: 'PGN Review, Graph & Mistake Drills',
+      icon: <Activity className="w-6 h-6 text-teal-400" />,
+      accentColor: 'border-teal-500/40 hover:border-teal-400',
+      description: 'Import Chess.com/Lichess PGNs, run Stockfish ply reviews, and extract tactical drills.',
+    },
+    {
+      id: 'strategy' as ActiveTab,
+      title: 'The Strategy Chamber',
+      subtitle: 'Pawn Structures & Outposts',
+      icon: <Brain className="w-6 h-6 text-indigo-400" />,
+      accentColor: 'border-indigo-500/40 hover:border-indigo-400',
+      description: 'Formulate masterplans, evaluate weak complexes, and dominate open files.',
+    },
+    {
+      id: 'checkmates' as ActiveTab,
+      title: 'The Checkmate Vault',
+      subtitle: 'Classic Mating Patterns & Defence',
+      icon: <Crown className="w-6 h-6 text-teal-300" />,
+      accentColor: 'border-teal-400/40 hover:border-teal-300',
+      description: 'Anastasia’s mate, Smothered mate, Boden’s mate, Arabian mate, and defensive counterattacks.',
+    },
+    {
+      id: 'grandmaster' as ActiveTab,
+      title: 'Grandmaster Archives',
+      subtitle: 'Immortal Games & Predictions',
+      icon: <Award className="w-6 h-6 text-yellow-400" />,
+      accentColor: 'border-yellow-500/40 hover:border-yellow-400',
+      description: 'Replay Morphy, Anderssen, Rubinstein, Botvinnik, and Fischer move by move.',
+    },
+    {
       id: 'sparring' as ActiveTab,
       title: 'AI Sparring Arena',
       subtitle: 'Play Stockfish 19 Across 6 Tiers',
       icon: <Bot className="w-6 h-6 text-purple-400" />,
-      status: 'Available',
       accentColor: 'border-purple-500/40 hover:border-purple-400',
-      description: 'Play complete White or Black games from Cadet to Grandmaster strength with analysis.',
+      description: 'Play complete White or Black games from Cadet to Grandmaster strength.',
     },
     {
       id: 'endgames' as ActiveTab,
       title: 'The Endgame Citadel',
       subtitle: 'Opposition, Lucena & Mating Nets',
       icon: <Castle className="w-6 h-6 text-blue-400" />,
-      status: 'Available',
       accentColor: 'border-blue-500/40 hover:border-blue-400',
       description: 'Execute interactive theoretical endgames step-by-step with visual guides.',
     },
@@ -42,7 +72,6 @@ export const WorldsGrid: React.FC<WorldsGridProps> = ({ onSelectWorld }) => {
       title: 'Personal Repertoire',
       subtitle: 'Custom Lines, PGN & Recall Drills',
       icon: <Layers className="w-6 h-6 text-emerald-400" />,
-      status: 'Available',
       accentColor: 'border-emerald-500/40 hover:border-emerald-400',
       description: 'Build your own White & Black opening systems and train via spaced repetition.',
     },
@@ -51,7 +80,6 @@ export const WorldsGrid: React.FC<WorldsGridProps> = ({ onSelectWorld }) => {
       title: 'The Opening Kingdom',
       subtitle: 'Verified Variation Trees & Engine',
       icon: <BookOpen className="w-6 h-6 text-amber-400" />,
-      status: 'Available',
       accentColor: 'border-amber-500/40 hover:border-amber-400',
       description: 'Master central control, move orders, and strategic variation trees with MultiPV arrows.',
     },
@@ -60,36 +88,8 @@ export const WorldsGrid: React.FC<WorldsGridProps> = ({ onSelectWorld }) => {
       title: 'The Tactical Arena',
       subtitle: 'Forks, Pins, Skewers & Attacks',
       icon: <Swords className="w-6 h-6 text-red-400" />,
-      status: 'Available',
       accentColor: 'border-red-500/40 hover:border-red-400',
       description: 'Sharpen tactical calculation, double attacks, and checkmate motifs under pressure.',
-    },
-    {
-      id: 'strategy',
-      title: 'The Strategy Chamber',
-      subtitle: 'Pawn Structures & Outposts',
-      icon: <Brain className="w-6 h-6 text-indigo-400" />,
-      status: 'Phase 4',
-      accentColor: 'border-indigo-500/20 opacity-70',
-      description: 'Formulate masterplans, evaluate weak complexes, and dominate open files.',
-    },
-    {
-      id: 'checkmates',
-      title: 'The Checkmate Vault',
-      subtitle: 'Classic Mating Patterns',
-      icon: <Crown className="w-6 h-6 text-teal-400" />,
-      status: 'Phase 4',
-      accentColor: 'border-teal-500/20 opacity-70',
-      description: 'Anastasia’s mate, Smothered mate, Arabian mate, and corridor strikes.',
-    },
-    {
-      id: 'grandmaster',
-      title: 'Grandmaster Archives',
-      subtitle: 'Immortal Games & Annotations',
-      icon: <Award className="w-6 h-6 text-yellow-400" />,
-      status: 'Phase 4',
-      accentColor: 'border-yellow-500/20 opacity-70',
-      description: 'Walk in the footprints of Kasparov, Fischer, Capablanca, and Tal.',
     },
   ];
 
@@ -102,63 +102,38 @@ export const WorldsGrid: React.FC<WorldsGridProps> = ({ onSelectWorld }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {worlds.map((w) => {
-          const isInteractive = w.status === 'Available';
-          return (
-            <div
-              key={w.id}
-              onClick={() => isInteractive && onSelectWorld(w.id as ActiveTab)}
-              className={`group relative rounded-xl bg-atlas-card/90 border p-5 flex flex-col justify-between transition-all duration-300 ${
-                isInteractive
-                  ? `${w.accentColor} hover:shadow-xl hover:-translate-y-1 cursor-pointer bg-gradient-to-b from-atlas-card to-atlas-panel`
-                  : 'border-atlas-border/50 cursor-not-allowed bg-atlas-bg/40 opacity-60'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="p-2.5 rounded-lg bg-atlas-bg/80 border border-atlas-border">
-                    {w.icon}
-                  </div>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                      isInteractive
-                        ? 'bg-atlas-gold/20 text-atlas-gold border border-atlas-gold/40'
-                        : 'bg-gray-800 text-gray-400 border border-gray-700'
-                    }`}
-                  >
-                    {isInteractive ? (
-                      'Playable'
-                    ) : (
-                      <span className="flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5" /> Phase 4
-                      </span>
-                    )}
-                  </span>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {worlds.map((w) => (
+          <div
+            key={w.id}
+            onClick={() => onSelectWorld(w.id)}
+            className={`group relative rounded-xl bg-atlas-card/90 border p-5 flex flex-col justify-between transition-all duration-300 ${w.accentColor} hover:shadow-xl hover:-translate-y-1 cursor-pointer bg-gradient-to-b from-atlas-card to-atlas-panel`}
+          >
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="p-2.5 rounded-lg bg-atlas-bg/80 border border-atlas-border">
+                  {w.icon}
                 </div>
-
-                <h3 className="font-serif text-base font-bold text-atlas-ivory group-hover:text-atlas-gold transition">
-                  {w.title}
-                </h3>
-                <p className="text-xs text-atlas-goldDim font-medium mb-2">{w.subtitle}</p>
-                <p className="text-[12px] text-gray-400 leading-relaxed line-clamp-3">
-                  {w.description}
-                </p>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full uppercase tracking-wider bg-atlas-gold/20 text-atlas-gold border border-atlas-gold/40">
+                  Playable
+                </span>
               </div>
 
-              <div className="pt-4 mt-3 border-t border-atlas-border/50 flex items-center justify-between text-xs">
-                {isInteractive ? (
-                  <>
-                    <span className="text-atlas-gold font-medium">Enter Realm</span>
-                    <ArrowRight className="w-4 h-4 text-atlas-gold group-hover:translate-x-1 transition" />
-                  </>
-                ) : (
-                  <span className="text-gray-500 font-mono text-[11px]">Unlocks in Phase 4</span>
-                )}
-              </div>
+              <h3 className="font-serif text-base font-bold text-atlas-ivory group-hover:text-atlas-gold transition">
+                {w.title}
+              </h3>
+              <p className="text-xs text-atlas-goldDim font-medium mb-2">{w.subtitle}</p>
+              <p className="text-[12px] text-gray-400 leading-relaxed line-clamp-3">
+                {w.description}
+              </p>
             </div>
-          );
-        })}
+
+            <div className="pt-4 mt-3 border-t border-atlas-border/50 flex items-center justify-between text-xs">
+              <span className="text-atlas-gold font-medium">Enter Realm</span>
+              <ArrowRight className="w-4 h-4 text-atlas-gold group-hover:translate-x-1 transition" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

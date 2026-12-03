@@ -4,7 +4,7 @@
 
 ---
 
-## ✨ Implemented Capabilities (Phases 1 – 3)
+## ✨ Implemented Capabilities (Phases 1 – 4)
 
 ### 1. AI Sparring Arena (`Stockfish 19.0.1 Lite WASM`)
 - **Playable Computer Opponent**: Full White, Black, or Random color matches against a dedicated off-thread Stockfish 19 Lite single-threaded NNUE worker (`public/engine/stockfish-19-lite-single.js` + `.wasm`).
@@ -28,6 +28,15 @@
 
 ### 5. Core Academy Worlds (Phases 1–2 Preserved)
 - **Opening Kingdom** interactive variation explorer, **Tactical Arena** multi-move puzzle solver, **Italian Game Masterclass**, **Multi-Session Isolation** (`ChessSessionManager`), **Pawn Promotion Modal**, and procedural **Web Audio** synthesis.
+
+### 6. Personal Game Analysis Laboratory (Phase 4)
+- **Importing a Game**: Open **Game Analysis Lab** -> click **Import PGN Games** to paste single/multi-game PGN text, upload `.pgn` files (Chess.com / Lichess supported), or review a completed AI Sparring match directly.
+- **Analysing a Game**: Select a review budget (`Quick`, `Standard`, or `Deep`) and run the queued Stockfish 19 review. Explore moves via the board controls or interactive **White-relative Evaluation Graph**, jump directly to **Critical Moments**, compare candidate lines, and practise extracted **Mistake-to-Lesson** drills.
+
+### 7. Strategy Chamber, Checkmate Vault & Grandmaster Archives (Phase 4)
+- **Using Strategy Chamber**: Filter across 6 positional categories (*Pawn Structures*, *Weak & Strong Squares*, *Files & Diagonals*, *Piece Activity*, *Positional Plans*, *Positional Evaluation*), inspect visual board annotations, compare candidate plans, and execute the strategic goal directly on the board.
+- **Using Checkmate Vault**: Practise 10 verified mating patterns and counterattacking defence challenges with motif recognition quizzes, 3-step progressive hints, and full solution replay.
+- **Exploring Grandmaster Archives**: Replay 6 historical public-domain master games (*Morphy*, *Anderssen*, *Rubinstein*, *Botvinnik–Capablanca*, *Fischer*), activate **Predict Next Move** mode, read original educational annotations, or open any game in the Analysis Lab.
 
 ---
 

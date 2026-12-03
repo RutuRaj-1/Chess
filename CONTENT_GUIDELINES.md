@@ -65,3 +65,23 @@ All authored content and parsers must pass `npm test`:
 1. **Move & Branch Legality**: Every opening variation, tactical step, and endgame node branch executes cleanly in `Chess(node.fen)` with exact `nextNodeId` FEN parity.
 2. **Objective Completion Checks**: Checkmate lessons reach `chess.isCheckmate()`, promotion lessons execute legal promotion moves, and position goals are explicitly validated.
 3. **Hostile Input Rejection**: PGN and JSON importers safely reject illegal moves (`Ke9#`) and malformed schemas without mutating stored data.
+
+---
+
+## 4. Phase 4 Schemas & Licensing Integrity
+
+### F. Game Analysis Records & Critical Moments (`src/types/analysis.ts`)
+- **`ImportedGame`**: Preserves unmodified `originalPgn`, extracted `GameHeaders`, validated `startingFen`, move-by-move `ImportedMoveRecord[]`, and `importWarnings` separately from `GameAnalysisRecord`.
+- **`PlyEvaluation` & `CriticalMoment`**: Stores White-relative scores (`evalBefore`, `evalAfter`), mover-relative centipawn loss heuristic (`cpLossMover`), `isMateSwing`, engine metadata (`engineVersion`, `mode`, `depth`, `timeMs`), heuristic `classification`, and evidence-supported `conceptTags`.
+- **Mistake-to-Lesson Drafts (`SuggestedPuzzle`)**: Generated strictly from critical points that pass clarity filters (non-hopeless prior position, decisive tactical swing, verified `chess.js` continuation) and labeled `validationStatus: 'verified-draft'`.
+
+### G. Strategy Chamber Schema (`src/types/strategy.ts`)
+- Each `StrategyLesson` defines `category`, `startingFen`, `playerColor`, `coreConcept`, `strategicObjective`, `importantSquares`, `candidatePlans` (`recommended` | `reasonable` | `inaccurate` with optional legal `demoMoves`), `visualAnnotations` rendered through `BoardOverlayService`, and multi-move `exercise.acceptableMoves`.
+
+### H. Checkmate Vault Schema (`src/types/checkmate.ts`)
+- Each `CheckmatePatternLesson` specifies `category` (`Basic Patterns`, `Recognisable Tactical Mates`, `Attacking Patterns`), `mode` (`find-mate`, `multi-move-combo`, `defend-mate`), verified `startingFen`, `steps` with `opponentResponse`, recognition quiz choices, defensive notes, and 3-stage `hints`.
+- All mating patterns must pass automated `chess.isCheckmate() === true` execution in `src/content/phase4Content.test.ts`.
+
+### I. Grandmaster Archives & Copyright Integrity (`src/types/grandmaster.ts`)
+- Raw historical PGN scores must record `pgnSource` and `scoreLicense` (public domain / appropriately licensed historical game moves).
+- Newly authored educational commentary (`curatedAnnotations`) is stored separately with `commentaryAuthor` and `commentaryLicense`. Optional engine output is never presented as historical commentary.

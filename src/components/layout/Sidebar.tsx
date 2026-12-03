@@ -10,16 +10,21 @@ import {
   Sparkles,
   Bot,
   Layers,
+  Activity,
 } from 'lucide-react';
 
 export type ActiveTab =
   | 'dashboard'
+  | 'analysis'
+  | 'sparring'
   | 'openings'
   | 'tactics'
   | 'endgames'
-  | 'lesson'
-  | 'sparring'
+  | 'strategy'
+  | 'checkmates'
+  | 'grandmaster'
   | 'repertoire'
+  | 'lesson'
   | 'world';
 
 interface SidebarProps {
@@ -30,18 +35,16 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'dashboard', label: 'Sanctum Dashboard', icon: <Compass className="w-4 h-4" /> },
+    { id: 'analysis', label: 'Game Analysis Lab', icon: <Activity className="w-4 h-4 text-teal-400" />, badge: 'Lab' },
     { id: 'sparring', label: 'AI Sparring Arena', icon: <Bot className="w-4 h-4 text-purple-400" />, badge: 'VS AI' },
-    { id: 'endgames', label: 'Endgame Citadel', icon: <Castle className="w-4 h-4 text-blue-400" />, badge: 'Solver' },
-    { id: 'repertoire', label: 'Personal Repertoire', icon: <Layers className="w-4 h-4 text-emerald-400" />, badge: 'Train' },
+    { id: 'strategy', label: 'Strategy Chamber', icon: <Brain className="w-4 h-4 text-indigo-400" />, badge: 'New' },
+    { id: 'checkmates', label: 'Checkmate Vault', icon: <Crown className="w-4 h-4 text-teal-300" />, badge: 'New' },
+    { id: 'grandmaster', label: 'GM Archives', icon: <Award className="w-4 h-4 text-yellow-400" />, badge: 'New' },
+    { id: 'endgames', label: 'Endgame Citadel', icon: <Castle className="w-4 h-4 text-blue-400" /> },
+    { id: 'repertoire', label: 'Personal Repertoire', icon: <Layers className="w-4 h-4 text-emerald-400" /> },
     { id: 'openings', label: 'Opening Kingdom', icon: <BookOpen className="w-4 h-4" /> },
     { id: 'tactics', label: 'Tactical Arena', icon: <Swords className="w-4 h-4" /> },
     { id: 'lesson', label: 'Italian Game Lesson', icon: <Sparkles className="w-4 h-4 text-atlas-gold" /> },
-  ];
-
-  const upcomingWorlds = [
-    { label: 'Strategy Chamber', icon: <Brain className="w-4 h-4" /> },
-    { label: 'Checkmate Vault', icon: <Crown className="w-4 h-4" /> },
-    { label: 'Grandmaster Archives', icon: <Award className="w-4 h-4" /> },
   ];
 
   return (
@@ -57,7 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition ${
                   isActive
                     ? 'bg-atlas-gold/15 text-atlas-gold border border-atlas-gold/30 shadow-sm'
                     : 'text-gray-300 hover:text-atlas-ivory hover:bg-atlas-hover'
@@ -65,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
               >
                 <div className="flex items-center gap-3">
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </div>
                 {item.badge && (
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-atlas-gold/20 text-atlas-gold border border-atlas-gold/40">
@@ -76,26 +79,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             );
           })}
         </nav>
-
-        <div className="mt-8 px-3 py-2 text-[10px] uppercase font-mono tracking-wider text-atlas-goldDim">
-          Upcoming Realms
-        </div>
-        <div className="space-y-1">
-          {upcomingWorlds.map((world, idx) => (
-            <div
-              key={idx}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-gray-500 cursor-not-allowed opacity-75"
-            >
-              <div className="flex items-center gap-3">
-                {world.icon}
-                <span>{world.label}</span>
-              </div>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-atlas-panel border border-atlas-border text-gray-400">
-                Phase 4
-              </span>
-            </div>
-          ))}
-        </div>
       </div>
 
       {/* Footer Info */}
@@ -106,7 +89,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             <span>The Chess Atlas</span>
           </div>
           <p className="text-[11px] text-gray-400 leading-relaxed">
-            Phase 3 Active. Phaser 3 + Chess.js + Stockfish 19 Lite WASM.
+            Phase 4 Complete. On-demand Phaser 3 + Chess.js + Stockfish 19 Lite WASM.
           </p>
         </div>
       </div>

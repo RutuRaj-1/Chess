@@ -179,9 +179,13 @@ const GameResultModal: React.FC<{
 
 interface SparringViewProps {
   onReturnToAcademy?: () => void;
+  onOpenGameAnalysis?: (pgn: string) => void;
 }
 
-export const SparringView: React.FC<SparringViewProps> = ({ onReturnToAcademy }) => {
+export const SparringView: React.FC<SparringViewProps> = ({
+  onReturnToAcademy,
+  onOpenGameAnalysis,
+}) => {
   const sparring = useSparring();
   const sparringController = sessionManager.getSession('sparring');
   const chessState = useChessState(sparringController);
@@ -611,8 +615,12 @@ export const SparringView: React.FC<SparringViewProps> = ({ onReturnToAcademy })
           onNewGame={handleStartGame}
           onAnalyseGame={() => {
             setShowResultModal(false);
-            setShowAnalysisPanel(true);
-            stockfishService.analyze(chessState.fen, 14, 3);
+            if (onOpenGameAnalysis && sparring.result?.pgn) {
+              onOpenGameAnalysis(sparring.result.pgn);
+            } else {
+              setShowAnalysisPanel(true);
+              stockfishService.analyze(chessState.fen, 14, 3);
+            }
           }}
           onDismiss={() => setShowResultModal(false)}
         />

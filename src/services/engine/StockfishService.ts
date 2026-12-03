@@ -38,6 +38,13 @@ export interface SearchBestMoveRequest {
   onBestMove: (uci: string | null) => void;
 }
 
+export interface EvaluatePositionRequest {
+  fen: string;
+  depth?: number;
+  movetime?: number;
+  multiPv?: number;
+}
+
 export type EngineStateListener = (state: EngineState) => void;
 
 class StockfishService {
@@ -61,6 +68,15 @@ class StockfishService {
     generationId: number;
     fen: string;
     onBestMove: (uci: string | null) => void;
+  } | null = null;
+
+  // Active sequential full-evaluation Promise (for batch game analysis queue)
+  private activeEvalRequest: {
+    generationId: number;
+    fen: string;
+    startedAt: number;
+    resolve: (analysis: EngineAnalysis) => void;
+    reject: (err: Error) => void;
   } | null = null;
 
   constructor() {
@@ -112,6 +128,11 @@ class StockfishService {
 
       this.worker.onerror = () => {
         this.status = 'error';
+        if (this.activeEvalRequest) {
+          const req = this.activeEvalRequest;
+          this.activeEvalRequest = null;
+          req.reject(new Error('STOCKFISH_WORKER_ERROR'));
+        }
         this.notify();
       };
 
@@ -183,7 +204,9 @@ class StockfishService {
     } else if (parsed.type === 'info') {
       if (this.isReady && this.status === 'analyzing' && this.activeFen && !this.activeMoveRequest) {
         this.analysis = UCIParser.formatAnalysis(parsed, this.activeFen, this.analysis || undefined);
-        this.notify();
+        if (!this.activeEvalRequest) {
+          this.notify();
+        }
       }
     } else if (parsed.type === 'bestmove') {
       // Discard any bestmove arriving from an earlier stopped search before readyok
@@ -201,6 +224,26 @@ class StockfishService {
         if (req.generationId === this.generationId) {
           this.notify();
           req.onBestMove(move);
+        }
+        return;
+      }
+
+      // Handle async full-position evaluation Promise (AnalysisJobService)
+      if (this.activeEvalRequest) {
+        const req = this.activeEvalRequest;
+        this.activeEvalRequest = null;
+        if (this.status === 'analyzing') {
+          this.status = 'ready';
+        }
+        if (req.generationId === this.generationId && this.activeFen) {
+          const raw = { ...parsed, type: 'info' as const };
+          const finalized = UCIParser.formatAnalysis(raw, this.activeFen, this.analysis || undefined);
+          finalized.timeMs = finalized.timeMs ?? Date.now() - req.startedAt;
+          this.analysis = finalized;
+          this.notify();
+          req.resolve(finalized);
+        } else {
+          req.reject(new Error('STALE_EVALUATION'));
         }
         return;
       }
@@ -339,9 +382,79 @@ class StockfishService {
     });
   }
 
+  /**
+   * Sequential async evaluation returning a full EngineAnalysis snapshot for a single position.
+   * Used by AnalysisJobService for queued multi-ply game analysis without spawning multiple workers.
+   */
+  public evaluatePositionAsync(request: EvaluatePositionRequest): Promise<EngineAnalysis> {
+    if (!this.worker) {
+      this.init();
+    }
+
+    if (this.activeEvalRequest) {
+      this.activeEvalRequest.reject(new Error('ANALYSIS_CANCELLED'));
+      this.activeEvalRequest = null;
+    }
+
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+
+    this.generationId++;
+    const capturedGen = this.generationId;
+    const depth = request.depth ?? 12;
+    const movetime = request.movetime ?? 0;
+    const multiPv = Math.max(1, Math.min(5, request.multiPv ?? 3));
+
+    return new Promise<EngineAnalysis>((resolve, reject) => {
+      if (this.status === 'error') {
+        reject(new Error('STOCKFISH_UNAVAILABLE'));
+        return;
+      }
+
+      this.prepareForNewSearch();
+      if (this.isReady) {
+        this.pendingCommands = [];
+      }
+
+      this.activeMoveRequest = null;
+      this.activeFen = request.fen;
+      this.analysis = null;
+      this.targetDepth = depth;
+      this.multiPv = multiPv;
+      this.status = 'analyzing';
+      this.activeEvalRequest = {
+        generationId: capturedGen,
+        fen: request.fen,
+        startedAt: Date.now(),
+        resolve,
+        reject,
+      };
+      this.notify();
+
+      this.send('setoption name UCI_LimitStrength value false');
+      this.send('setoption name Skill Level value 20');
+      this.send(`setoption name MultiPV value ${multiPv}`);
+      this.send(`position fen ${request.fen}`);
+      if (movetime > 0 && depth > 0) {
+        this.send(`go depth ${depth} movetime ${movetime}`);
+      } else if (depth > 0) {
+        this.send(`go depth ${depth}`);
+      } else {
+        this.send(`go movetime ${Math.max(100, movetime)}`);
+      }
+    });
+  }
+
   public stop(): void {
     this.generationId++;
     this.activeMoveRequest = null;
+    if (this.activeEvalRequest) {
+      const req = this.activeEvalRequest;
+      this.activeEvalRequest = null;
+      req.reject(new Error('ANALYSIS_CANCELLED'));
+    }
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;

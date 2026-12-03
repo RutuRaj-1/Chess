@@ -1,11 +1,10 @@
-import React, { useEffect, useRef } from 'react';
-import Phaser from 'phaser';
-import { createGameConfig } from '../../game/config';
+import React, { useEffect, useRef, useState } from 'react';
+import type Phaser from 'phaser';
 import { useChessState } from '../../hooks/useChessState';
 import { sessionManager } from '../../services/ChessController';
 import { PieceSymbol } from 'chess.js';
 import { PIECE_TEXTURES } from '../../game/assets/pieces';
-import { Crown } from 'lucide-react';
+import { Crown, Loader2 } from 'lucide-react';
 
 interface PhaserGameContainerProps {
   className?: string;
@@ -17,20 +16,48 @@ export const PhaserGameContainer: React.FC<PhaserGameContainerProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
+  const [isPhaserLoading, setIsPhaserLoading] = useState<boolean>(true);
   const gameState = useChessState();
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    let cancelled = false;
+    const containerEl = containerRef.current;
+    if (!containerEl) return;
 
     const containerId = 'phaser-chessboard-mount';
-    containerRef.current.id = containerId;
+    containerEl.id = containerId;
 
-    if (!gameRef.current) {
+    async function mountPhaser() {
+      if (gameRef.current) {
+        setIsPhaserLoading(false);
+        return;
+      }
+
+      setIsPhaserLoading(true);
+      const [{ default: PhaserLib }, { createGameConfig }] = await Promise.all([
+        import('phaser'),
+        import('../../game/config'),
+      ]);
+
+      if (cancelled || !containerRef.current) return;
+      if (gameRef.current) {
+        setIsPhaserLoading(false);
+        return;
+      }
+
+      // Clear any leftover canvas defensively before creating a fresh instance
+      containerRef.current.innerHTML = '';
       const config = createGameConfig(containerId);
-      gameRef.current = new Phaser.Game(config);
+      gameRef.current = new PhaserLib.Game(config);
+      setIsPhaserLoading(false);
     }
 
+    mountPhaser().catch(() => {
+      if (!cancelled) setIsPhaserLoading(false);
+    });
+
     return () => {
+      cancelled = true;
       if (gameRef.current) {
         gameRef.current.destroy(true);
         gameRef.current = null;
@@ -55,6 +82,13 @@ export const PhaserGameContainer: React.FC<PhaserGameContainerProps> = ({
         ref={containerRef} 
         className="w-[620px] h-[620px] max-w-full max-h-[75vh] aspect-square overflow-hidden rounded-lg shadow-inner"
       />
+
+      {isPhaserLoading && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-atlas-bg/90 rounded-xl z-30 gap-2 text-xs font-mono text-atlas-gold">
+          <Loader2 className="w-6 h-6 animate-spin" />
+          <span>Loading Interactive Chessboard...</span>
+        </div>
+      )}
 
       {/* Pawn Promotion Modal Overlay */}
       {gameState.pendingPromotion && (

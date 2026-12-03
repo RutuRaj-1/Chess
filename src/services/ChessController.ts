@@ -389,6 +389,10 @@ class ChessSessionManager {
     this.sessions.set('sparring', new ChessController('sparring'));
     this.sessions.set('endgame', new ChessController('endgame'));
     this.sessions.set('repertoire-training', new ChessController('repertoire-training'));
+    this.sessions.set('game-analysis', new ChessController('game-analysis'));
+    this.sessions.set('strategy', new ChessController('strategy'));
+    this.sessions.set('checkmate', new ChessController('checkmate'));
+    this.sessions.set('grandmaster', new ChessController('grandmaster'));
   }
 
   public getSession(id: string): ChessController {
