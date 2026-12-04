@@ -25,6 +25,7 @@ import { DIFFICULTY_PRESETS, SparringDifficulty, SparringSettings, GameResult } 
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { EngineAnalysisPanel } from '../engine/EngineAnalysisPanel';
 import { BoardOverlayControls } from '../engine/BoardOverlayControls';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 
 // ─── Difficulty Selector ───────────────────────────────────────────────────
 
@@ -209,6 +210,10 @@ export const SparringView: React.FC<SparringViewProps> = ({
   useEffect(() => {
     if (sparring.phase === 'game-over' && sparring.result) {
       setShowResultModal(true);
+      dailyStudyPlannerService.recordStudyEvent({
+        type: 'sparring-completed',
+        gameId: `${sparring.result.completedAt}:${sparring.result.movesPlayed}`,
+      });
     } else {
       setShowResultModal(false);
     }

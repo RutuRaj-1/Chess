@@ -127,4 +127,26 @@ Modular layered design inside `src/services/repertoire/`:
 - **Safe Update Lifecycle**: Initial installs activate cleanly; later updates wait for explicit user install and block automatic reload while an active sparring match or batch game analysis is running.
 
 ### D. Browser E2E Strategy (`playwright.config.ts`, `e2e/*.spec.ts`)
-- Runs Chromium against the production `npm run preview` server on `127.0.0.1:4173`, verifying real Stockfish 19 JS/WASM network requests and UCI handshakes, real AI Sparring as White and Black, PGN game review + evaluation graph, canvas click/drag/capture/illegal snap-back/flip, lazy Phaser single-canvas cleanup, and real offline Service Worker mode.
+- Runs Chromium against the production `npm run preview` server on `127.0.0.1:4173`, verifying real Stockfish 19 JS/WASM network requests and UCI handshakes, real AI Sparring as White and Black, PGN game review + evaluation graph, canvas click/drag/capture/illegal snap-back/flip, Pawn Promotion Q/R/B/N modal choices, Review Centre drills, theme persistence, PNG PWA icons, lazy Phaser single-canvas cleanup, and real offline Service Worker mode.
+
+---
+
+## 9. Phase 6 Mastery Architecture (Adaptive Review, Daily Missions, Realtime Sync & Customisation)
+
+### A. Unified Adaptive Spaced Repetition (`src/services/review/LearningReviewService.ts`)
+- Consolidates SM-2-inspired educational memory spacing across six curriculum categories (`opening`, `tactic`, `endgame`, `strategy`, `checkmate`, `repertoire`) under `chess_atlas_learning_reviews_v1`.
+- Models outcome transitions deterministically (`correct-independent`, `correct-hinted`, `partial`, `incorrect`, `abandoned`) so assisted/partial solves advance conservatively, failures reset to `learning` (`lapseIntervalDays = 1`), and skipped/abandoned items remain due without inflating mastery.
+- Exposed through the lazy-loaded **Review Centre** (`src/components/review/ReviewCentreView.tsx`) bound to an isolated `'review'` session in `ChessSessionManager`, feeding accuracy & due counts into `SkillMetricsService`.
+
+### B. Daily Study Missions, DST-Safe Streaks & Idempotent XP (`src/services/missions/`)
+- **`StudyStreakService.ts`**: Formats calendar dates in the user's local timezone via `Intl.DateTimeFormat('en-CA')` and computes whole-day diffs using UTC midnights (immune to DST 23h/25h transitions). Increments streaks strictly upon genuine learning completions (`review`, `lesson`, `analysis`, `sparring`, `repertoire`), never upon app open.
+- **`DailyStudyPlannerService.ts`**: Supports `Quick` (2 missions), `Standard` (3 missions), and `Deep Study` (4 missions) workload modes prioritizing overdue reviews, extracted game mistakes, weak evidenced skill domains, and conceptual mastery. Tracks claimed mission/activity keys in an idempotent XP ledger wired to `Header.tsx`.
+
+### C. Supabase Realtime Synchronisation & Staging CI (`src/services/cloud/RealtimeSyncManager.ts`)
+- Establishes user-scoped (`user_id=eq.${userId}`) `postgres_changes` subscriptions over `games`, `game_analyses`, `repertoires`, `repertoire_lines`, `learning_progress`, `user_settings`, and `achievements` ONLY when cloud sync is configured, opted in, and authenticated.
+- Suppresses echoed local writes, routes concurrent local+remote modifications through `SyncConflictResolver`, triggers catch-up sync upon reconnect transitions, and tears down channels cleanly on sign-out/opt-out.
+- Defined SQL Realtime publication & constraint alignment migration in `supabase/migrations/20261204_phase6_realtime_and_mastery.sql`, gated staging integration test in `src/services/cloud/SupabaseStaging.integration.test.ts`, and scheduled GitHub Actions workflow `.github/workflows/supabase-staging-checks.yml`.
+
+### D. Visual Customisation & Raster PWA Package (`src/services/theme/ThemeService.ts`, `public/icons/`)
+- Supports 6 curated board themes (`atlas-obsidian`, `royal-walnut`, `ivory-marble`, `emerald-academy`, `midnight-blue`, `tournament-classic`) with calibrated `BoardOverlayManager` contrast palettes and 4 cohesive inline SVG piece sets (`atlas-classic`, `tournament-staunton`, `royal-gold`, `minimal-ivory`) registered in `PreloadScene` and rendered live in `ChessboardScene` & Pawn Promotion modals.
+- Generates PNG PWA assets (`public/icons/favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`) linked cleanly in `public/manifest.webmanifest` and `index.html`.

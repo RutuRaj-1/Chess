@@ -13,6 +13,8 @@ import { EndgameProgressEntry } from '../../types/endgame';
 import { GameAnalysisRecord, ImportedGame } from '../../types/analysis';
 import { RepertoireEntry, ReviewSchedule } from '../../types/repertoire';
 import { GameResult } from '../../types/sparring';
+import { LearningReview } from '../../types/review';
+import { learningReviewService } from '../review/LearningReviewService';
 import { AcademyProgressStore, academyProgressService } from '../AcademyProgressService';
 import { endgameProgressService } from '../EndgameProgressService';
 import { strategyProgressService, StrategyProgressEntry } from '../StrategyProgressService';
@@ -33,6 +35,7 @@ export interface SkillTelemetrySnapshot {
   sparringGames: GameResult[];
   importedGames: ImportedGame[];
   analyses: GameAnalysisRecord[];
+  learningReviews?: LearningReview[];
 }
 
 export function determineConfidence(attempts: number): EvidenceConfidence {
@@ -86,6 +89,7 @@ export class SkillMetricsService {
       sparringGames: sparringService.getState().recentGames,
       importedGames: games,
       analyses,
+      learningReviews: learningReviewService.getAllReviews(),
     };
   }
 
@@ -101,7 +105,9 @@ export class SkillMetricsService {
     const sparring = SkillMetricsService.computeSparringMetric(telemetry, weights);
     const analysis = SkillMetricsService.computeAnalysisMetric(telemetry, weights);
 
-    const domains = [openings, tactics, endgames, strategy, checkmates, sparring, analysis];
+    const domains = [openings, tactics, endgames, strategy, checkmates, sparring, analysis].map(
+      (metric) => SkillMetricsService.enrichWithReviews(metric, telemetry, weights)
+    );
     const evidenced = domains.filter(
       (d) => d.attempts >= weights.minEvidenceForWeaknessRanking
     );
@@ -465,6 +471,52 @@ export class SkillMetricsService {
           : `${analysesCount}/${gamesCount} reviewed · ${practised}/${activePuzzles.length} mistake drills trained`,
       outstandingRevisions: puzzles.filter((p) => p.status === 'draft' || p.status === 'saved').length,
       suggestedAction: { label: 'Review Games in Lab', targetTab: 'analysis' },
+    };
+  }
+
+  private static enrichWithReviews(
+    metric: SkillDomainMetric,
+    t: SkillTelemetrySnapshot,
+    w: SkillWeightsConfig
+  ): SkillDomainMetric {
+    const reviews = (t.learningReviews ?? []).filter((r) => r.domain === metric.domain);
+    if (reviews.length === 0) return metric;
+
+    const nowMs = Date.now();
+    const dueReviews = reviews.filter((r) => new Date(r.nextReviewAt).getTime() <= nowMs).length;
+    const reviewedItems = reviews.filter((r) => r.attempts > 0);
+    if (reviewedItems.length === 0) {
+      return {
+        ...metric,
+        outstandingRevisions: Math.max(metric.outstandingRevisions, dueReviews),
+      };
+    }
+
+    const revAttempts = reviewedItems.reduce((s, r) => s + r.attempts, 0);
+    const indep = reviewedItems.reduce((s, r) => s + r.independentSolves, 0);
+    const hinted = reviewedItems.reduce((s, r) => s + r.hintedSolves, 0);
+    const revAcc = Math.round(((indep + hinted * 0.7) / Math.max(1, revAttempts)) * 100);
+    const revIndepPct = Math.round((indep / Math.max(1, revAttempts)) * 100);
+
+    const totalAttempts = metric.attempts + revAttempts;
+    const blendedAcc =
+      metric.attempts > 0
+        ? Math.round((metric.rawAccuracyPercent * metric.attempts + revAcc * revAttempts) / totalAttempts)
+        : revAcc;
+
+    const masteryScore = scoreMastery(blendedAcc, revIndepPct, 74, totalAttempts, w);
+
+    return {
+      ...metric,
+      attempts: totalAttempts,
+      rawAccuracyPercent: blendedAcc,
+      masteryScore,
+      confidence: determineConfidence(totalAttempts),
+      outstandingRevisions: Math.max(metric.outstandingRevisions, dueReviews),
+      evidenceSummary:
+        metric.attempts > 0
+          ? `${metric.evidenceSummary} · ${revAttempts} SR recall${revAttempts === 1 ? '' : 's'}`
+          : `${reviewedItems.length} spaced-repetition items reviewed (${revAcc}% recall)`,
     };
   }
 }

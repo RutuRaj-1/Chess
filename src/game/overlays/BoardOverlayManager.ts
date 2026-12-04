@@ -11,6 +11,7 @@ import {
   StrategicAnnotation,
   StrategicAnnotationKind,
 } from '../../types/overlays';
+import { BoardThemeDefinition } from '../../types/theme';
 
 export type OverlayColor = 'best' | 'candidate' | 'threat' | 'gold' | 'custom' | 'key';
 
@@ -58,6 +59,7 @@ export class BoardOverlayManager {
   private squareSize: number;
   private boardOffset: { x: number; y: number };
   private isFlipped: boolean = false;
+  private overlayPalette?: BoardThemeDefinition['overlayPalette'];
   private state: OverlayRenderState = {
     arrows: [],
     markers: [],
@@ -97,6 +99,45 @@ export class BoardOverlayManager {
     if (this.isFlipped !== isFlipped) {
       this.isFlipped = isFlipped;
       this.redraw();
+    }
+  }
+
+  public setOverlayPalette(palette: BoardThemeDefinition['overlayPalette']): void {
+    this.overlayPalette = palette;
+    this.redraw();
+  }
+
+  private getColor(color: OverlayColor): number {
+    if (!this.overlayPalette) return COLOR_MAP[color];
+    switch (color) {
+      case 'best':
+        return this.overlayPalette.bestArrowInt;
+      case 'candidate':
+        return this.overlayPalette.candidateArrowInt;
+      case 'threat':
+        return this.overlayPalette.threatArrowInt;
+      case 'gold':
+        return this.overlayPalette.variationArrowInt;
+      case 'custom':
+        return this.overlayPalette.whiteAttackInt;
+      case 'key':
+        return this.overlayPalette.keySquareInt;
+    }
+  }
+
+  private getArrowColor(kind: OverlayArrowKind): number {
+    if (!this.overlayPalette) return ARROW_STYLES[kind].color;
+    switch (kind) {
+      case 'best':
+        return this.overlayPalette.bestArrowInt;
+      case 'candidate':
+        return this.overlayPalette.candidateArrowInt;
+      case 'variation':
+        return this.overlayPalette.variationArrowInt;
+      case 'last-move':
+        return this.overlayPalette.lastMoveArrowInt;
+      case 'threat':
+        return this.overlayPalette.threatArrowInt;
     }
   }
 
@@ -229,14 +270,16 @@ export class BoardOverlayManager {
         this.graphics.lineStyle(1.5, 0xc084fc, 0.55);
         this.graphics.strokeRect(x + 2, y + 2, this.squareSize - 4, this.squareSize - 4);
       } else if (byWhite) {
-        this.graphics.fillStyle(COLOR_MAP.custom, 0.14);
+        const c = this.getColor('custom');
+        this.graphics.fillStyle(c, 0.14);
         this.graphics.fillRect(x + 2, y + 2, this.squareSize - 4, this.squareSize - 4);
-        this.graphics.lineStyle(1, COLOR_MAP.custom, 0.45);
+        this.graphics.lineStyle(1, c, 0.45);
         this.graphics.strokeRect(x + 2, y + 2, this.squareSize - 4, this.squareSize - 4);
       } else if (byBlack) {
-        this.graphics.fillStyle(COLOR_MAP.threat, 0.16);
+        const c = this.getColor('threat');
+        this.graphics.fillStyle(c, 0.16);
         this.graphics.fillRect(x + 2, y + 2, this.squareSize - 4, this.squareSize - 4);
-        this.graphics.lineStyle(1, COLOR_MAP.threat, 0.45);
+        this.graphics.lineStyle(1, c, 0.45);
         this.graphics.strokeRect(x + 2, y + 2, this.squareSize - 4, this.squareSize - 4);
       }
     }
@@ -245,7 +288,7 @@ export class BoardOverlayManager {
   private renderSquareMarker(marker: SquareMarker): void {
     const center = this.squareToPixel(marker.square);
     if (!center) return;
-    const col = COLOR_MAP[marker.color];
+    const col = this.getColor(marker.color);
     const half = this.squareSize / 2;
 
     if (marker.style === 'ring') {
@@ -261,7 +304,7 @@ export class BoardOverlayManager {
     }
   }
 
-  private renderTacticalTarget(square: string, color: number = COLOR_MAP.threat): void {
+  private renderTacticalTarget(square: string, color: number = this.getColor('threat')): void {
     const center = this.squareToPixel(square);
     if (!center) return;
     const half = this.squareSize / 2 - 4;
@@ -320,6 +363,7 @@ export class BoardOverlayManager {
     if (!from || !to) return;
 
     const style = ARROW_STYLES[spec.kind];
+    const arrowColor = this.getArrowColor(spec.kind);
     const dx = to.cx - from.cx;
     const dy = to.cy - from.cy;
     const len = Math.sqrt(dx * dx + dy * dy);
@@ -344,8 +388,8 @@ export class BoardOverlayManager {
     const px = -uy;
     const py = ux;
 
-    this.graphics.fillStyle(style.color, style.alpha);
-    this.graphics.lineStyle(0, style.color, 0);
+    this.graphics.fillStyle(arrowColor, style.alpha);
+    this.graphics.lineStyle(0, arrowColor, 0);
 
     const shaftPoints = [
       { x: startX + (px * shaftWidth) / 2, y: startY + (py * shaftWidth) / 2 },

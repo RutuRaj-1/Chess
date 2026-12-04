@@ -36,6 +36,8 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [isExploratory, setIsExploratory] = useState<boolean>(false);
+  const [customFenInput, setCustomFenInput] = useState<string>('');
+  const [fenError, setFenError] = useState<string | null>(null);
 
   const gameState = useChessState(openingController);
 
@@ -82,6 +84,20 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
     if (currentMoveIdx >= 0) {
       jumpToMoveIndex(currentMoveIdx - 1);
     }
+  };
+
+  const handleLoadCustomFen = () => {
+    const trimmed = customFenInput.trim();
+    if (!trimmed) return;
+    const ok = openingController.loadFen(trimmed, false);
+    if (!ok) {
+      setFenError('Invalid FEN position.');
+      return;
+    }
+    setFenError(null);
+    setIsExploratory(true);
+    openingController.setInteractionLocked(false);
+    openingController.setInteractiveColor(null);
   };
 
   const handleStepNext = () => {
@@ -290,6 +306,18 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
               </span>
               <div className="flex items-center gap-1.5">
                 <button
+                  data-testid="opening-flip-board"
+                  onClick={() =>
+                    openingController.setOrientation(
+                      openingController.getOrientation() === 'white' ? 'black' : 'white'
+                    )
+                  }
+                  title="Flip board orientation"
+                  className="px-2 py-1 rounded bg-atlas-panel border border-atlas-border text-[11px] font-mono text-gray-300 hover:text-atlas-gold"
+                >
+                  Flip
+                </button>
+                <button
                   onClick={handleResetToStart}
                   title="Reset to starting position"
                   className="p-1.5 rounded bg-atlas-panel border border-atlas-border text-gray-400 hover:text-atlas-ivory"
@@ -351,6 +379,27 @@ export const OpeningExplorerView: React.FC<OpeningExplorerViewProps> = () => {
                   </button>
                 );
               })}
+            </div>
+
+            {/* Sandbox FEN Loader for interactive exploration & promotion drills */}
+            <div className="pt-2 border-t border-atlas-border/60 flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <input
+                  data-testid="opening-custom-fen-input"
+                  value={customFenInput}
+                  onChange={(e) => setCustomFenInput(e.target.value)}
+                  placeholder="Custom FEN sandbox (e.g. promotable position)"
+                  className="flex-1 px-2.5 py-1 rounded bg-atlas-panel border border-atlas-border text-[11px] font-mono text-gray-200 focus:outline-none focus:border-atlas-gold"
+                />
+                <button
+                  data-testid="opening-load-fen-btn"
+                  onClick={handleLoadCustomFen}
+                  className="px-2.5 py-1 rounded bg-atlas-gold/15 border border-atlas-gold/40 text-atlas-gold text-[11px] font-mono hover:bg-atlas-gold/25 shrink-0"
+                >
+                  Load FEN
+                </button>
+              </div>
+              {fenError && <span className="text-[10px] text-rose-400 font-mono">{fenError}</span>}
             </div>
           </div>
         </div>

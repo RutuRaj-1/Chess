@@ -9,6 +9,9 @@ import { endgameProgressService } from './EndgameProgressService';
 import { LocalRepertoireRepository } from './repertoire/RepertoireRepository';
 import { RepertoireStorage } from './repertoire/RepertoireStorage';
 import { audioManager } from './AudioManager';
+import { learningReviewService } from './review/LearningReviewService';
+import { dailyStudyPlannerService } from './missions/DailyStudyPlannerService';
+import { studyStreakService } from './missions/StudyStreakService';
 
 const SETTINGS_STORAGE_KEY = 'chess_atlas_user_settings_v1';
 
@@ -19,6 +22,9 @@ export const DEFAULT_USER_SETTINGS: UserProfileSettings = {
   defaultEngineDepth: 12,
   autoAnalyzeOnOpen: false,
   boardTheme: 'atlas-obsidian',
+  pieceTheme: 'atlas-classic',
+  showCoordinates: true,
+  highlightLastMove: true,
   cloudSyncOptIn: false, // Explicit opt-in required for cloud uploads
   offlineEngineRequested: false,
   updatedAt: new Date().toISOString(),
@@ -59,6 +65,20 @@ class SettingsService {
       ...patch,
       updatedAt: new Date().toISOString(),
     };
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
+      } catch {
+        // ignore quota errors
+      }
+    }
+    const snap = this.getSettings();
+    this.listeners.forEach((fn) => fn(snap));
+    return snap;
+  }
+
+  public replaceSettings(next: UserProfileSettings): UserProfileSettings {
+    this.settings = { ...DEFAULT_USER_SETTINGS, ...next, version: 1 };
     if (typeof localStorage !== 'undefined') {
       try {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
@@ -122,6 +142,9 @@ class SettingsService {
         SETTINGS_STORAGE_KEY,
       ].forEach((k) => localStorage.removeItem(k));
     }
+    learningReviewService.clearAll();
+    studyStreakService.clearAll();
+    dailyStudyPlannerService.clearAll();
     this.settings = { ...DEFAULT_USER_SETTINGS, updatedAt: new Date().toISOString() };
     this.listeners.forEach((fn) => fn(this.getSettings()));
     void audioManager;

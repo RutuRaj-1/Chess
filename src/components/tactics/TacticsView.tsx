@@ -6,6 +6,8 @@ import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { audioManager } from '../../services/AudioManager';
 import { academyProgressService } from '../../services/AcademyProgressService';
+import { learningReviewService } from '../../services/review/LearningReviewService';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 import { 
   Swords, 
   Lightbulb, 
@@ -125,6 +127,18 @@ export const TacticsView: React.FC<TacticsViewProps> = () => {
       firstTryClean: !madeWrongMove && hintLevel === 0,
       hintsUsed: hintLevel,
       attempts: 1,
+    });
+    const clean = !madeWrongMove && hintLevel === 0;
+    learningReviewService.recordOutcome(
+      'tactic',
+      puzzle.id,
+      clean ? 'correct-independent' : hintLevel > 0 ? 'correct-hinted' : 'partial'
+    );
+    dailyStudyPlannerService.recordStudyEvent({
+      type: 'lesson-completed',
+      lessonId: puzzle.id,
+      domain: 'tactics',
+      independent: clean,
     });
   };
 

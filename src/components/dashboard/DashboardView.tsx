@@ -4,6 +4,8 @@ import { WorldsGrid } from './WorldsGrid';
 import { DailyChallengeCard } from './DailyChallengeCard';
 import { RecentActivity } from './RecentActivity';
 import { SkillRadarWidget } from './SkillRadarWidget';
+import { DailyMissionsWidget } from './DailyMissionsWidget';
+import { learningReviewService } from '../../services/review/LearningReviewService';
 import { ActiveTab } from '../layout/Sidebar';
 import { useSparring } from '../../hooks/useSparring';
 import { useEndgameLesson } from '../../hooks/useEndgameLesson';
@@ -81,12 +83,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
       refreshRadar();
     });
     const u5 = academyProgressService.subscribe(refreshRadar);
+    const u6 = learningReviewService.subscribe(refreshRadar);
     return () => {
       u1();
       u2();
       u3();
       u4();
       u5();
+      u6();
     };
   }, []);
 
@@ -117,6 +121,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-fadeIn">
       {/* Progression Hero */}
       <ProgressionBanner onContinue={() => onNavigate('lesson')} />
+
+      {/* Phase 6 Adaptive Daily Missions, Study Streak & Review Queue */}
+      <DailyMissionsWidget onNavigate={onNavigate} />
 
       {/* Phase 5 Unified 7-Domain Skill Radar & Recommendations */}
       <SkillRadarWidget

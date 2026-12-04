@@ -12,10 +12,12 @@ import {
   Layers,
   Activity,
   Settings,
+  RotateCcw,
 } from 'lucide-react';
 
 export type ActiveTab =
   | 'dashboard'
+  | 'review'
   | 'analysis'
   | 'sparring'
   | 'openings'
@@ -37,6 +39,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'dashboard', label: 'Sanctum Dashboard', icon: <Compass className="w-4 h-4" /> },
+    { id: 'review', label: 'Review Centre', icon: <RotateCcw className="w-4 h-4 text-amber-300" />, badge: 'SR' },
     { id: 'analysis', label: 'Game Analysis Lab', icon: <Activity className="w-4 h-4 text-teal-400" />, badge: 'Lab' },
     { id: 'sparring', label: 'AI Sparring Arena', icon: <Bot className="w-4 h-4 text-purple-400" />, badge: 'VS AI' },
     { id: 'strategy', label: 'Strategy Chamber', icon: <Brain className="w-4 h-4 text-indigo-400" />, badge: 'New' },

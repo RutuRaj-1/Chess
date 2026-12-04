@@ -53,6 +53,11 @@ const ProfileSettingsView = lazy(() =>
     default: m.ProfileSettingsView,
   }))
 );
+const ReviewCentreView = lazy(() =>
+  import('./components/review/ReviewCentreView').then((m) => ({
+    default: m.ReviewCentreView,
+  }))
+);
 
 const ModuleLoadingFallback: React.FC = () => (
   <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-atlas-gold">
@@ -123,6 +128,7 @@ export function App() {
           <TacticsView onNavigateToBoard={() => handleSelectTab('lesson')} />
         )}
         {activeTab === 'settings' && <ProfileSettingsView />}
+        {activeTab === 'review' && <ReviewCentreView />}
       </Suspense>
     </AppLayout>
   );

@@ -4,6 +4,9 @@ import { ChessGameState, BoardOrientation } from '../../types/chess';
 import { Square } from 'chess.js';
 import { BoardOverlayManager } from '../overlays/BoardOverlayManager';
 import { boardOverlayService } from '../../services/BoardOverlayService';
+import { BOARD_THEMES, themeService } from '../../services/theme/ThemeService';
+import { AppearancePreferences, BoardThemeDefinition } from '../../types/theme';
+import { getPieceTextureKey } from '../assets/pieces';
 
 export class ChessboardScene extends Phaser.Scene {
   private boardContainer!: Phaser.GameObjects.Container;
@@ -16,6 +19,9 @@ export class ChessboardScene extends Phaser.Scene {
   private unsubscribeSession?: () => void;
   private unsubscribeController?: () => void;
   private unsubscribeOverlays?: () => void;
+  private unsubscribeTheme?: () => void;
+  private appearance: AppearancePreferences = themeService.getPreferences();
+  private activeBoardTheme: BoardThemeDefinition = themeService.getBoardTheme();
   private activeController!: ChessController;
   private squareSize: number = 70;
   private boardOffset: { x: number; y: number } = { x: 30, y: 30 };
@@ -60,6 +66,22 @@ export class ChessboardScene extends Phaser.Scene {
     // Subscribe to Overlay Service
     this.unsubscribeOverlays = boardOverlayService.subscribe((snapshot) => {
       this.overlayManager.applySnapshot(snapshot);
+    });
+
+    // Subscribe to Board & Piece Themes dynamically
+    this.unsubscribeTheme = themeService.subscribe((prefs) => {
+      this.appearance = prefs;
+      this.activeBoardTheme = BOARD_THEMES[prefs.boardTheme] ?? themeService.getBoardTheme();
+      this.drawBoardBorder();
+      this.drawBoardSquares();
+      if (this.overlayManager) {
+        this.overlayManager.setOverlayPalette(this.activeBoardTheme.overlayPalette);
+      }
+      if (this.currentState) {
+        this.renderGameState(this.currentState);
+      } else {
+        this.drawCoordinates('white');
+      }
     });
 
     // Subscribe to Active Chess Session dynamically
@@ -111,7 +133,7 @@ export class ChessboardScene extends Phaser.Scene {
   private drawBoardBorder() {
     if (!this.borderGfx) return;
     this.borderGfx.clear();
-    this.borderGfx.lineStyle(2, 0x3d4860, 0.8);
+    this.borderGfx.lineStyle(2, this.activeBoardTheme.outerBorderInt, 0.85);
     this.borderGfx.strokeRoundedRect(
       this.boardOffset.x - 4,
       this.boardOffset.y - 4,
@@ -119,7 +141,7 @@ export class ChessboardScene extends Phaser.Scene {
       this.squareSize * 8 + 8,
       6
     );
-    this.borderGfx.lineStyle(1, 0xe2b857, 0.4);
+    this.borderGfx.lineStyle(1, this.activeBoardTheme.innerAccentInt, 0.45);
     this.borderGfx.strokeRoundedRect(
       this.boardOffset.x - 8,
       this.boardOffset.y - 8,
@@ -132,8 +154,8 @@ export class ChessboardScene extends Phaser.Scene {
   private drawBoardSquares() {
     this.squareGraphics.clear();
 
-    const lightColor = 0xcac2b2; // warm alabaster/ivory
-    const darkColor = 0x242a38;  // dark obsidian/slate
+    const lightColor = this.activeBoardTheme.lightSquareInt;
+    const darkColor = this.activeBoardTheme.darkSquareInt;
 
     for (let rank = 0; rank < 8; rank++) {
       for (let file = 0; file < 8; file++) {
@@ -154,6 +176,7 @@ export class ChessboardScene extends Phaser.Scene {
   private drawCoordinates(orientation: BoardOrientation) {
     this.coordTexts.forEach((t) => t.destroy());
     this.coordTexts = [];
+    if (!this.appearance.showCoordinates) return;
 
     const isBlack = orientation === 'black';
     const files = isBlack
@@ -172,7 +195,7 @@ export class ChessboardScene extends Phaser.Scene {
         {
           fontFamily: 'JetBrains Mono, monospace',
           fontSize: '12px',
-          color: '#a6863a',
+          color: this.activeBoardTheme.coordinateTextHex,
         }
       ).setOrigin(0.5, 0);
       this.coordTexts.push(fileText);
@@ -185,7 +208,7 @@ export class ChessboardScene extends Phaser.Scene {
         {
           fontFamily: 'JetBrains Mono, monospace',
           fontSize: '12px',
-          color: '#a6863a',
+          color: this.activeBoardTheme.coordinateTextHex,
         }
       ).setOrigin(1, 0.5);
       this.coordTexts.push(rankText);
@@ -289,11 +312,11 @@ export class ChessboardScene extends Phaser.Scene {
     boardOverlayService.setPositionContext(state.fen, state.lastMove);
 
     // 1. Draw last move highlight
-    if (state.lastMove) {
+    if (state.lastMove && this.appearance.highlightLastMove) {
       const fromCoords = this.squareToCoords(state.lastMove.from);
       const toCoords = this.squareToCoords(state.lastMove.to);
 
-      this.highlightGraphics.fillStyle(0xe2b857, 0.28);
+      this.highlightGraphics.fillStyle(this.activeBoardTheme.selectionHighlightInt, 0.28);
       this.highlightGraphics.fillRect(fromCoords.x, fromCoords.y, this.squareSize, this.squareSize);
       this.highlightGraphics.fillRect(toCoords.x, toCoords.y, this.squareSize, this.squareSize);
     }
@@ -301,9 +324,9 @@ export class ChessboardScene extends Phaser.Scene {
     // 2. Draw selected square highlight
     if (state.selectedSquare) {
       const coords = this.squareToCoords(state.selectedSquare);
-      this.highlightGraphics.fillStyle(0xe2b857, 0.45);
+      this.highlightGraphics.fillStyle(this.activeBoardTheme.selectionHighlightInt, 0.45);
       this.highlightGraphics.fillRect(coords.x, coords.y, this.squareSize, this.squareSize);
-      this.highlightGraphics.lineStyle(2, 0xffe484, 0.9);
+      this.highlightGraphics.lineStyle(2, this.activeBoardTheme.innerAccentInt, 0.9);
       this.highlightGraphics.strokeRect(coords.x + 1, coords.y + 1, this.squareSize - 2, this.squareSize - 2);
 
       // 3. Draw legal move indicators
@@ -385,7 +408,9 @@ export class ChessboardScene extends Phaser.Scene {
 
         if (piece) {
           activeSquares.add(squareName);
-          const textureKey = `${piece.color}${piece.type.toUpperCase()}`;
+          const baseCode = `${piece.color}${piece.type.toUpperCase()}`;
+          const themedKey = getPieceTextureKey(this.appearance.pieceTheme, baseCode);
+          const textureKey = this.textures.exists(themedKey) ? themedKey : baseCode;
           const targetCoords = this.squareToCoords(squareName);
           const posX = targetCoords.x + this.squareSize / 2;
           const posY = targetCoords.y + this.squareSize / 2;
@@ -464,9 +489,11 @@ export class ChessboardScene extends Phaser.Scene {
     if (this.unsubscribeSession) this.unsubscribeSession();
     if (this.unsubscribeController) this.unsubscribeController();
     if (this.unsubscribeOverlays) this.unsubscribeOverlays();
+    if (this.unsubscribeTheme) this.unsubscribeTheme();
     this.unsubscribeSession = undefined;
     this.unsubscribeController = undefined;
     this.unsubscribeOverlays = undefined;
+    this.unsubscribeTheme = undefined;
     if (this.overlayManager) {
       this.overlayManager.destroy();
     }

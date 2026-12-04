@@ -1,4 +1,5 @@
-// Cloud Synchronisation, Auth, Profile Settings & Conflict Resolution Types — Phase 5 Module C
+// Cloud Synchronisation, Auth, Profile Settings & Conflict Resolution Types — Phase 5 Module C & Phase 6
+import { BoardThemeId, PieceThemeId } from './theme';
 
 export interface CloudConfigState {
   isConfigured: boolean;
@@ -49,6 +50,9 @@ export interface SyncStatusSnapshot {
   conflicts: SyncConflictRecord[];
   lastSyncedAt: string | null;
   lastError: string | null;
+  realtimeStatus?: 'disconnected' | 'connecting' | 'subscribed' | 'reconnecting' | 'error';
+  realtimeLastEventAt?: string | null;
+  realtimeError?: string | null;
 }
 
 export interface UserProfileSettings {
@@ -57,7 +61,10 @@ export interface UserProfileSettings {
   experienceLevel: 'Beginner' | 'Intermediate' | 'Advanced' | 'Master';
   defaultEngineDepth: number;
   autoAnalyzeOnOpen: boolean;
-  boardTheme: 'atlas-obsidian' | 'classic-slate';
+  boardTheme: BoardThemeId | 'classic-slate';
+  pieceTheme?: PieceThemeId;
+  showCoordinates?: boolean;
+  highlightLastMove?: boolean;
   cloudSyncOptIn: boolean;
   offlineEngineRequested: boolean;
   updatedAt: string;

@@ -18,6 +18,8 @@ import { StrategyCategory, StrategyLesson, CandidateStrategicPlan } from '../../
 import { sessionManager } from '../../services/ChessController';
 import { boardOverlayService } from '../../services/BoardOverlayService';
 import { strategyProgressService } from '../../services/StrategyProgressService';
+import { learningReviewService } from '../../services/review/LearningReviewService';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { BoardOverlayControls } from '../engine/BoardOverlayControls';
@@ -123,6 +125,17 @@ export const StrategyChamberView: React.FC = () => {
       setFeedback(selectedLesson.exercise.successFeedback);
       strategyController.setInteractionLocked(true);
       strategyProgressService.markAttempt(selectedLesson.id, true, selectedPlan?.id);
+      learningReviewService.recordOutcome(
+        'strategy',
+        selectedLesson.id,
+        showHint ? 'correct-hinted' : 'correct-independent'
+      );
+      dailyStudyPlannerService.recordStudyEvent({
+        type: 'lesson-completed',
+        lessonId: selectedLesson.id,
+        domain: 'strategy',
+        independent: !showHint,
+      });
     } else {
       setExerciseStatus('try-again');
       setFeedback(

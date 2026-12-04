@@ -116,7 +116,7 @@ export class ChessController {
       isInsufficientMaterial: this.game.isInsufficientMaterial(),
       isDraw: this.game.isDraw(),
       isGameOver: this.game.isGameOver(),
-      moveHistory: this.moveHistory,
+      moveHistory: [...this.moveHistory],
       historySan: this.game.history(),
       lastMove,
       selectedSquare: this.selectedSquare,

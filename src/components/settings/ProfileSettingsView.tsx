@@ -28,6 +28,7 @@ import { cloudSyncService } from '../../services/cloud/CloudSyncService';
 import { getCloudConfig } from '../../services/cloud/SupabaseClient';
 import { SkillMetricsService } from '../../services/skills/SkillMetricsService';
 import { UserProfileSettings, SyncStatusSnapshot, AuthUserSession } from '../../types/cloud';
+import { AppearanceSettingsSection } from './AppearanceSettingsSection';
 
 export const ProfileSettingsView: React.FC = () => {
   const [settings, setSettings] = useState<UserProfileSettings>(() => settingsService.getSettings());
@@ -131,6 +132,9 @@ export const ProfileSettingsView: React.FC = () => {
           {statusBanner}
         </div>
       )}
+
+      {/* Visual Chess Customisation */}
+      <AppearanceSettingsSection />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. Player Profile & Learning Preferences */}
@@ -301,7 +305,7 @@ export const ProfileSettingsView: React.FC = () => {
               Optional Cloud Synchronisation
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-atlas-panel border border-atlas-border text-gray-300 uppercase">
-              {sync.syncState}
+              {sync.syncState} • RT: {sync.realtimeStatus ?? 'disconnected'}
             </span>
           </div>
 

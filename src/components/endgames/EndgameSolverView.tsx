@@ -23,6 +23,8 @@ import { useChessState } from '../../hooks/useChessState';
 import { sessionManager } from '../../services/ChessController';
 import { audioManager } from '../../services/AudioManager';
 import { boardOverlayService } from '../../services/BoardOverlayService';
+import { learningReviewService } from '../../services/review/LearningReviewService';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
 import { EngineAnalysisPanel } from '../engine/EngineAnalysisPanel';
 
@@ -174,6 +176,17 @@ export const EndgameSolverView: React.FC<EndgameSolverViewProps> = () => {
         if (result.completed) {
           audioManager.play('success');
           endgameController.setInteractionLocked(true);
+          learningReviewService.recordOutcome(
+            'endgame',
+            selectedLesson.id,
+            hintDisplay ? 'correct-hinted' : 'correct-independent'
+          );
+          dailyStudyPlannerService.recordStudyEvent({
+            type: 'lesson-completed',
+            lessonId: selectedLesson.id,
+            domain: 'endgames',
+            independent: !hintDisplay,
+          });
           return;
         }
 

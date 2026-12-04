@@ -4,7 +4,7 @@
 
 ---
 
-## ✨ Implemented Capabilities (Phases 1 – 5)
+## ✨ Implemented Capabilities (Phases 1 – 6)
 
 ### 1. AI Sparring Arena (`Stockfish 19.0.1 Lite WASM`)
 - **Playable Computer Opponent**: Full White, Black, or Random color matches against a dedicated off-thread Stockfish 19 Lite single-threaded NNUE worker (`public/engine/stockfish-19-lite-single.js` + `.wasm`).
@@ -41,7 +41,13 @@
 ### 8. Skill Intelligence, Optional Cloud Sync & Offline PWA (Phase 5)
 - **7-Domain Player Skill Radar**: Live Sanctum Dashboard radar chart covering *Openings*, *Tactics*, *Endgames*, *Strategy*, *Checkmates*, *Sparring*, and *Game Analysis* with evidence confidence badges and data-backed study recommendations.
 - **PWA & Offline Learning**: Installable web app (`manifest.webmanifest` + Service Worker `public/sw.js`) with separated caches—open **Profile & Settings** to pre-cache learning modules or explicitly trigger **Download Engine** (~1.87 MB Stockfish WASM) for offline play/analysis.
-- **Optional Cloud Sync**: Runs 100% in **Local-Only Mode** by default with full JSON export/wipe controls. To enable multi-device cloud sync, copy `.env.example` to `.env`, supply `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, run [`supabase/migrations/20261204_phase5_cloud_sync.sql`](supabase/migrations/20261204_phase5_cloud_sync.sql), and opt in via **Profile & Settings**.
+- **Optional Cloud Sync**: Runs 100% in **Local-Only Mode** by default with full JSON export/wipe controls. To enable multi-device cloud sync, copy `.env.example` to `.env`, supply `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, run [`supabase/migrations/20261204_phase5_cloud_sync.sql`](supabase/migrations/20261204_phase5_cloud_sync.sql) and [`supabase/migrations/20261204_phase6_realtime_and_mastery.sql`](supabase/migrations/20261204_phase6_realtime_and_mastery.sql), and opt in via **Profile & Settings**.
+
+### 9. Mastery Experience: Adaptive Review, Missions & Visual Themes (Phase 6)
+- **Unified Review Centre**: Practise due and overdue items across Openings, Tactics, Endgames, Strategy, Checkmates, and Personal Repertoire in one adaptive spaced-repetition queue (`LearningReviewService`).
+- **Daily Missions & Study Streaks**: Switch between *Quick*, *Standard*, and *Deep Study* workloads on the Sanctum Dashboard; track real DST-safe local study streaks and idempotent XP progression directly in the header.
+- **Real-Time Multi-Device Sync**: Signed-in opted-in accounts receive live `postgres_changes` delta updates across games, analyses, repertoires, progress, and appearance preferences without losing unsynced offline edits. *(Automated live-staging RLS integration tests run in CI when staging secrets are configured and skip safely offline.)*
+- **Visual Board & Piece Customisation**: Choose from 6 curated board themes and 4 inline SVG piece sets inside **Profile & Settings**, complete with live board preview and promotion piece styling.
 
 ---
 

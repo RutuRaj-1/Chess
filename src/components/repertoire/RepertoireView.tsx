@@ -31,6 +31,8 @@ import { repertoireService } from '../../services/RepertoireService';
 import { sessionManager } from '../../services/ChessController';
 import { audioManager } from '../../services/AudioManager';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
+import { learningReviewService } from '../../services/review/LearningReviewService';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 
 // ─── Create Repertoire Dialog ────────────────────────────────────────────────
 
@@ -403,6 +405,15 @@ const InteractiveTrainingPanel: React.FC<{
           if (nextPly >= currentLine.moves.length) {
             audioManager.play('success');
             onRecordReview(currentLine.id, lineMistakes === 0);
+            learningReviewService.recordOutcome(
+              'repertoire',
+              currentLine.id,
+              lineMistakes === 0 ? 'correct-independent' : 'partial'
+            );
+            dailyStudyPlannerService.recordStudyEvent({
+              type: 'repertoire-drilled',
+              lineId: currentLine.id,
+            });
             setCompletedCount((c) => c + 1);
             trainController.setInteractionLocked(true);
             setFeedback({

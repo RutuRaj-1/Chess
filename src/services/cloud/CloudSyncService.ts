@@ -19,6 +19,12 @@ import { LocalRepertoireRepository } from '../repertoire/RepertoireRepository';
 import { academyProgressService } from '../AcademyProgressService';
 import { ImportedGame, GameAnalysisRecord } from '../../types/analysis';
 import { RepertoireEntry } from '../../types/repertoire';
+import { LearningReview } from '../../types/review';
+import { learningReviewService } from '../review/LearningReviewService';
+import {
+  RealtimeDeltaEvent,
+  RealtimeSyncManager,
+} from './RealtimeSyncManager';
 
 const SYNC_META_KEY = 'chess_atlas_sync_meta_v1';
 
@@ -122,11 +128,12 @@ class SupabaseCloudStoreAdapter implements ICloudStoreAdapter {
     if (!client) return [];
 
     const records: RemoteRecordEnvelope[] = [];
-    const [gamesRes, analysesRes, repRes, progRes] = await Promise.all([
+    const [gamesRes, analysesRes, repRes, progRes, settingsRes] = await Promise.all([
       client.from('games').select('id, updated_at, game_payload').eq('user_id', userId),
       client.from('game_analyses').select('game_id, updated_at, analysis_payload').eq('user_id', userId),
       client.from('repertoires').select('id, updated_at, repertoire_payload').eq('user_id', userId),
       client.from('learning_progress').select('domain_key, updated_at, progress_payload').eq('user_id', userId),
+      client.from('user_settings').select('user_id, updated_at, settings_json').eq('user_id', userId),
     ]);
 
     for (const row of gamesRes.data ?? []) {
@@ -165,6 +172,15 @@ class SupabaseCloudStoreAdapter implements ICloudStoreAdapter {
         payload: row.progress_payload,
       });
     }
+    for (const row of settingsRes.data ?? []) {
+      records.push({
+        entityType: 'settings',
+        entityId: row.user_id as string,
+        userId,
+        updatedAt: row.updated_at as string,
+        payload: row.settings_json,
+      });
+    }
     return records;
   }
 }
@@ -173,6 +189,7 @@ export class CloudSyncService {
   private auth: AuthService;
   private store: ICloudStoreAdapter;
   private queue: SyncQueue;
+  private realtime: RealtimeSyncManager;
   private conflicts: SyncConflictRecord[] = [];
   private lastSyncedAt: string | null = null;
   private lastError: string | null = null;
@@ -183,10 +200,12 @@ export class CloudSyncService {
     auth?: AuthService;
     store?: ICloudStoreAdapter;
     queue?: SyncQueue;
+    realtime?: RealtimeSyncManager;
   }) {
     this.auth = options?.auth ?? authService;
     this.store = options?.store ?? new SupabaseCloudStoreAdapter();
     this.queue = options?.queue ?? new SyncQueue();
+    this.realtime = options?.realtime ?? new RealtimeSyncManager();
 
     if (typeof localStorage !== 'undefined') {
       try {
@@ -208,6 +227,13 @@ export class CloudSyncService {
     }
 
     this.queue.subscribe(() => this.notify());
+    this.realtime.subscribeStatus(() => this.notify());
+    this.auth.subscribe(() => {
+      void this.reconcileRealtimeLifecycle();
+    });
+    settingsService.subscribe(() => {
+      void this.reconcileRealtimeLifecycle();
+    });
   }
 
   public getStatus(): SyncStatusSnapshot {
@@ -223,6 +249,7 @@ export class CloudSyncService {
     else if (!isOnline) effectiveState = 'offline';
     else if (this.conflicts.length > 0) effectiveState = 'conflict';
 
+    const rt = this.realtime.getStatus();
     return {
       isConfigured,
       cloudSyncOptIn,
@@ -232,7 +259,85 @@ export class CloudSyncService {
       conflicts: [...this.conflicts],
       lastSyncedAt: this.lastSyncedAt,
       lastError: this.lastError,
+      realtimeStatus: rt.status,
+      realtimeLastEventAt: rt.lastEventAt,
+      realtimeError: rt.lastError,
     };
+  }
+
+  public async reconcileRealtimeLifecycle(): Promise<void> {
+    const isConfigured = this.auth.isConfigured() || getCloudConfig().isConfigured;
+    const cloudSyncOptIn = settingsService.getSettings().cloudSyncOptIn;
+    const user = this.auth.getCurrentUser();
+
+    if (!isConfigured || !cloudSyncOptIn || !user) {
+      await this.realtime.stop();
+      return;
+    }
+
+    await this.realtime.start(
+      user.userId,
+      (delta) => this.handleRealtimeDelta(delta),
+      async () => {
+        await this.syncPendingIfReady();
+      }
+    );
+  }
+
+  public handleRealtimeDelta(delta: RealtimeDeltaEvent): void {
+    const user = this.auth.getCurrentUser();
+    if (!user || (delta.userId && delta.userId !== user.userId)) return;
+
+    const entityType =
+      delta.entityType === 'repertoire_line' || delta.entityType === 'achievement'
+        ? null
+        : delta.entityType;
+    if (!entityType) return;
+
+    const key = `${entityType}:${delta.entityId}`;
+    const localPending = this.queue.getAll().find((i) => i.key === key);
+
+    if (delta.eventType === 'DELETE') {
+      if (entityType === 'game') {
+        gameRepository.deleteGame(delta.entityId);
+      } else if (entityType === 'repertoire') {
+        new LocalRepertoireRepository().deleteRepertoire(delta.entityId);
+      }
+      this.notify();
+      return;
+    }
+
+    if (localPending && localPending.operation === 'upsert') {
+      const conflictMeta = {
+        entityType,
+        entityId: delta.entityId,
+        title:
+          ((localPending.payload as Record<string, unknown>)?.title as string) ??
+          `${entityType} (${delta.entityId})`,
+        localUpdatedAt: localPending.localUpdatedAt,
+        remoteUpdatedAt: delta.updatedAt,
+        lastSyncedAt: this.lastSyncedAt,
+        localPayload: localPending.payload,
+        remotePayload: delta.payload,
+      };
+      if (SyncConflictResolver.hasConflict(conflictMeta)) {
+        if (!this.conflicts.some((c) => c.id === `conflict:${key}`)) {
+          this.conflicts.push(SyncConflictResolver.buildConflictRecord(conflictMeta));
+          this.syncState = 'conflict';
+          this.notify();
+        }
+        return;
+      }
+    }
+
+    this.applyRemotePayloadToLocal({
+      entityType,
+      entityId: delta.entityId,
+      userId: delta.userId,
+      updatedAt: delta.updatedAt,
+      payload: delta.payload,
+    });
+    this.notify();
   }
 
   public subscribe(fn: (snap: SyncStatusSnapshot) => void): () => void {
@@ -276,6 +381,7 @@ export class CloudSyncService {
     }
 
     this.queue.enqueue('progress', 'academy', 'upsert', academyProgressService.getStore());
+    this.queue.enqueue('progress', 'learning_reviews', 'upsert', learningReviewService.getAllReviews());
     this.queue.enqueue('settings', 'user_settings', 'upsert', settingsService.getSettings());
   }
 
@@ -342,6 +448,7 @@ export class CloudSyncService {
           if (item.operation === 'delete') {
             await this.store.deleteRecord(user.userId, item.entityType, item.entityId);
           } else {
+            this.realtime.markLocalWrite(item.key, item.localUpdatedAt);
             await this.store.upsertRecord(user.userId, item);
           }
           this.queue.markSuccess(item.key);
@@ -416,6 +523,13 @@ export class CloudSyncService {
       repo.upsertRepertoire(remote.payload as RepertoireEntry);
     } else if (remote.entityType === 'progress' && remote.entityId === 'academy' && remote.payload) {
       academyProgressService.replaceStore(remote.payload as ReturnType<typeof academyProgressService.getStore>);
+    } else if (remote.entityType === 'progress' && remote.entityId === 'learning_reviews' && Array.isArray(remote.payload)) {
+      learningReviewService.syncExternalItems(remote.payload as LearningReview[]);
+    } else if (remote.entityType === 'settings' && remote.payload) {
+      const incomingSettings = remote.payload as ReturnType<typeof settingsService.getSettings>;
+      if (incomingSettings.updatedAt > settingsService.getSettings().updatedAt) {
+        settingsService.replaceSettings(incomingSettings);
+      }
     }
   }
 }

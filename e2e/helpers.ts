@@ -11,6 +11,7 @@ export async function getSquareViewportPoint(
 ): Promise<{ x: number; y: number }> {
   const canvas = page.locator('[data-testid="game-chessboard"] canvas').first();
   await expect(canvas).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   if (!box || box.width < 100 || box.height < 100) {
     throw new Error('Phaser chessboard canvas bounding box unavailable');

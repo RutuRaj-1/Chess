@@ -46,6 +46,7 @@ import { BoardOverlayControls } from '../engine/BoardOverlayControls';
 import { EvaluationGraph } from './EvaluationGraph';
 import { GameImportModal } from './GameImportModal';
 import { Chess, Square } from 'chess.js';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 
 const BADGE_STYLE: Record<MoveClassification, { bg: string; label: string }> = {
   best: { bg: 'bg-teal-500/20 text-teal-300 border-teal-500/40', label: 'Best' },
@@ -1003,9 +1004,13 @@ export const GameAnalysisLabView: React.FC<GameAnalysisLabViewProps> = ({
         <MistakeDrillModal
           puzzle={activeDrillPuzzle}
           onClose={() => setActiveDrillPuzzle(null)}
-          onMarkPractised={() =>
-            gameRepository.updatePuzzleStatus(selectedGame.id, activeDrillPuzzle.id, 'practised')
-          }
+          onMarkPractised={() => {
+            gameRepository.updatePuzzleStatus(selectedGame.id, activeDrillPuzzle.id, 'practised');
+            dailyStudyPlannerService.recordStudyEvent({
+              type: 'analysis-completed',
+              gameId: `${selectedGame.id}:${activeDrillPuzzle.id}`,
+            });
+          }}
         />
       )}
     </div>

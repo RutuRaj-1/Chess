@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PIECE_TEXTURES } from '../assets/pieces';
+import { ALL_THEME_PIECE_TEXTURES } from '../assets/pieces';
 
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -7,9 +7,11 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload() {
-    // Load piece textures into Phaser texture manager using base64/data URIs
-    Object.entries(PIECE_TEXTURES).forEach(([key, dataUri]) => {
-      this.textures.addBase64(key, dataUri);
+    // Load all curated piece themes into Phaser texture manager via inline SVG Data URIs
+    Object.entries(ALL_THEME_PIECE_TEXTURES).forEach(([key, dataUri]) => {
+      if (!this.textures.exists(key)) {
+        this.textures.addBase64(key, dataUri);
+      }
     });
   }
 

@@ -99,5 +99,16 @@ All authored content and parsers must pass `npm test`:
 - Personal PGNs, game analyses, repertoires, and progress records stay strictly local by default (`cloudSyncOptIn: false`).
 - Cloud sync requires explicit user opt-in and authentication, exports/deletes are user-initiated inside Profile & Settings, and no service-role keys or passwords may ever be committed or embedded in frontend code.
 
+---
+
+## 6. Phase 6 Review, Progression & Theme Integrity Rules
+
+### L. Unified Spaced Repetition & Mission Integrity (`src/types/review.ts`, `src/types/missions.ts`)
+- **Transparent Spacing Claim**: `LearningReviewService` implements a deterministic SM-2-inspired educational spacing heuristic (clearly distinct from clinical/psychometric memory guarantees).
+- **Anti-Exploit XP & Streak Accounting**: Only verified study completions (independent/hinted recalls, solved lessons/puzzles, game analyses, sparring finishes) advance streaks or claim idempotent XP ledger entries (`${dateKey}:${activityId}`). Replays of already-claimed daily items cannot farm duplicate XP.
+
+### M. Visual Theme Accessibility (`src/types/theme.ts`, `ThemeService.ts`)
+- Every board theme must preserve visual clarity across squares, coordinates, and `BoardOverlayManager` engine arrows/attack highlights (`overlayPalette` calibration), and piece sets must load cleanly offline as inlined SVG data URIs without broken external URLs.
+
 ### L. Offline Asset Segregation
 - Build-time `offline-assets.json` lists only app shell and lazy learning chunks so users can cache curriculum content offline without automatically pulling the 1.87 MB Stockfish binary until needed or explicitly requested.

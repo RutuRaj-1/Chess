@@ -1,0 +1,48 @@
+name: Supabase Staging Checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1' # Weekly automated staging verification (Mondays 06:00 UTC)
+
+jobs:
+  staging-integration:
+    name: Staging RLS & Realtime Integration Verification
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+      SUPABASE_TEST_USER_A_EMAIL: ${{ secrets.SUPABASE_TEST_USER_A_EMAIL }}
+      SUPABASE_TEST_USER_A_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_A_PASSWORD }}
+      SUPABASE_TEST_USER_B_EMAIL: ${{ secrets.SUPABASE_TEST_USER_B_EMAIL }}
+      SUPABASE_TEST_USER_B_PASSWORD: ${{ secrets.SUPABASE_TEST_USER_B_PASSWORD }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check staging credentials availability
+        id: creds
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ] || [ -z "$SUPABASE_TEST_USER_A_EMAIL" ] || [ -z "$SUPABASE_TEST_USER_B_EMAIL" ]; then
+            echo "configured=false" >> $GITHUB_OUTPUT
+            echo "Staging Supabase secrets are not configured; skipping live RLS integration run safely."
+          else
+            echo "configured=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run live Supabase RLS & Realtime integration suite
+        if: steps.creds.outputs.configured == 'true'
+        run: npx vitest run src/services/cloud/SupabaseStaging.integration.test.ts
+
+      - name: Run unit test suite (including mocked Realtime & Sync tests)
+        run: npm test

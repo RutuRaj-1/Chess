@@ -20,6 +20,8 @@ import { CheckmateCategory, CheckmatePatternLesson } from '../../types/checkmate
 import { sessionManager } from '../../services/ChessController';
 import { boardOverlayService } from '../../services/BoardOverlayService';
 import { checkmateProgressService } from '../../services/CheckmateProgressService';
+import { learningReviewService } from '../../services/review/LearningReviewService';
+import { dailyStudyPlannerService } from '../../services/missions/DailyStudyPlannerService';
 import { audioManager } from '../../services/AudioManager';
 import { useChessState } from '../../hooks/useChessState';
 import { PhaserGameContainer } from '../game/PhaserGameContainer';
@@ -132,6 +134,17 @@ export const CheckmateVaultView: React.FC = () => {
           selectedPattern.id,
           recognizedQuiz === selectedPattern.patternName
         );
+        learningReviewService.recordOutcome(
+          'checkmate',
+          selectedPattern.id,
+          hintLevel === 0 ? 'correct-independent' : 'correct-hinted'
+        );
+        dailyStudyPlannerService.recordStudyEvent({
+          type: 'lesson-completed',
+          lessonId: selectedPattern.id,
+          domain: 'checkmates',
+          independent: hintLevel === 0,
+        });
       }
     } else {
       audioManager.play('failure');
